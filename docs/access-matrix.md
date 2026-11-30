@@ -28,6 +28,7 @@ A user is assigned one **role**. A role is a **permission profile** (what the us
 | `rumours.triage` | Set High / Medium / Low priority on rumour reports |
 | `vhf.contacts.manage` | VHF contact tracing: contact lists, daily follow-up, line-list upload |
 | `evd.snapshot.submit` | Outbreak Response: submit and view the sub-county EVD Daily Snapshot (own area only; national roles see all) |
+| `fvd.alerts.manage` | Outbreak Response: log, view and edit FVD alerts in Alert Management (own area only; national roles see all) |
 | `lab.enter_results` | Enter lab results (single and bulk upload) |
 | `lab.national_scope` | See lab work from every location |
 | `specimens.view` | View specimens submitted to NPHL, with status and results |
@@ -58,20 +59,20 @@ Roles in the first six rows are "location-free": they are registered without a l
 
 Rows are roles, columns are permissions. ✅ = granted, blank = not granted.
 
-| Role | users.manage | locations.manage | reports.idsr.view | reports.vhf.view | rumours.triage | vhf.contacts.manage | evd.snapshot.submit | lab.enter_results | lab.national_scope | specimens.view | screenings.view | callcentre.use | subscriptions.logs.view |
-| --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
-| `ADMINISTRATOR` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `SUPERUSER` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `NATIONAL_FOCAL_PERSON` |  |  | ✅ | ✅ | ✅ | ✅ | ✅ |  |  | ✅ | ✅ |  |  |
-| `NATIONAL_VIEWER` |  |  | ✅ |  |  |  |  |  |  | ✅ | ✅ |  |  |
-| `NATIONAL_LAB` |  |  |  |  |  |  |  | ✅ | ✅ | ✅ |  |  |  |
-| `NATIONAL_CALL_CENTER_AGENTS` |  |  |  |  |  |  |  |  |  |  |  | ✅ |  |
-| `COUNTY_DISEASE_SURVEILLANCE_OFFICER` |  |  | ✅ | ✅ | ✅ | ✅ | ✅ |  |  |  |  |  |  |
-| `SUBCOUNTY_DISEASE_SURVEILLANCE_OFFICER` |  |  | ✅ | ✅ | ✅ | ✅ | ✅ |  |  |  |  |  |  |
-| `FACILITY_SURVEILLANCE_FOCAL_PERSON` |  |  | ✅ | ✅ |  |  |  |  |  |  |  |  |  |
-| `LAB_TECHNICIAN` |  |  |  |  |  |  |  | ✅ |  | ✅ |  |  |  |
-| `SUPERVISORS` |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| `VACCINATOR` |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| Role | users.manage | locations.manage | reports.idsr.view | reports.vhf.view | rumours.triage | vhf.contacts.manage | evd.snapshot.submit | fvd.alerts.manage | lab.enter_results | lab.national_scope | specimens.view | screenings.view | callcentre.use | subscriptions.logs.view |
+| --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| `ADMINISTRATOR` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `SUPERUSER` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `NATIONAL_FOCAL_PERSON` |  |  | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |  |  | ✅ | ✅ |  |  |
+| `NATIONAL_VIEWER` |  |  | ✅ |  |  |  |  |  |  |  | ✅ | ✅ |  |  |
+| `NATIONAL_LAB` |  |  |  |  |  |  |  |  | ✅ | ✅ | ✅ |  |  |  |
+| `NATIONAL_CALL_CENTER_AGENTS` |  |  |  |  |  |  |  |  |  |  |  |  | ✅ |  |
+| `COUNTY_DISEASE_SURVEILLANCE_OFFICER` |  |  | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |  |  |  |  |  |  |
+| `SUBCOUNTY_DISEASE_SURVEILLANCE_OFFICER` |  |  | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |  |  |  |  |  |  |
+| `FACILITY_SURVEILLANCE_FOCAL_PERSON` |  |  | ✅ | ✅ |  |  |  |  |  |  |  |  |  |  |
+| `LAB_TECHNICIAN` |  |  |  |  |  |  |  |  | ✅ |  | ✅ |  |  |  |
+| `SUPERVISORS` |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `VACCINATOR` |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 
 ### Same matrix by admin portal module
 
@@ -84,6 +85,7 @@ Rows are roles, columns are permissions. ✅ = granted, blank = not granted.
 | Rumour triage | `rumours.triage` | Administrator, Superuser, National Focal Person, County DSO, Sub-County DSO |
 | VHF contact tracing | `vhf.contacts.manage` | Administrator, Superuser, National Focal Person, County DSO, Sub-County DSO |
 | Outbreak Response: EVD Daily Snapshot | `evd.snapshot.submit` (dashboard tab also needs `reports.vhf.view`) | Administrator, Superuser, National Focal Person, County DSO, Sub-County DSO |
+| Outbreak Response: Alert Management (FVD alerts) | `fvd.alerts.manage` (dashboard tab also needs `reports.vhf.view`) | Administrator, Superuser, National Focal Person, County DSO, Sub-County DSO |
 | Lab result entry | `lab.enter_results` | Administrator, Superuser, National Lab, Lab Technician |
 | Specimen tracking | `specimens.view` | Administrator, Superuser, National Focal Person, National Viewer, National Lab, Lab Technician |
 | Screened travellers | `screenings.view` | Administrator, Superuser, National Focal Person, National Viewer |

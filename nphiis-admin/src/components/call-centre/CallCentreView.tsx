@@ -40,7 +40,7 @@ function RiskChip({ level }: { level?: string }) {
 }
 
 /** A dateTime in Kenya time; a date alone ("2026-11-23") without a time. */
-function formatDateTime(iso?: string): string {
+export function formatDateTime(iso?: string): string {
   if (!iso) return '—';
   if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
     const d = new Date(`${iso}T12:00:00+03:00`);
@@ -57,7 +57,7 @@ type Panel =
   | { kind: 'view'; patientId: string }
   | { kind: 'edit'; log: CallLog };
 
-function Modal({
+export function Modal({
   title,
   onClose,
   footer,
@@ -425,7 +425,7 @@ const IN_SUMMARY = new Set([
 const SURNAME = '486402457213';
 const FIRST_NAME = '873240407472';
 
-type Row = { linkId: string; label: string; value: string; wide: boolean };
+export type Row = { linkId: string; label: string; value: string; wide: boolean };
 
 /** Answered questions of a section (nested groups flattened). */
 function answeredIn(group: QuestionnaireItem, log: CallLog, legacy: boolean): Row[] {

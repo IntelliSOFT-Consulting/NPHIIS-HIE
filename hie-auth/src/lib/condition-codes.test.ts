@@ -7,6 +7,7 @@ describe("conditionCodeForReason", () => {
     expect(conditionCodeForReason("AFP Case Information")).toBe("AFP");
     expect(conditionCodeForReason("MOH 505 Reporting Form")).toBe("MOH505");
     expect(conditionCodeForReason("VHF Case Information")).toBe("VHF");
+    expect(conditionCodeForReason("FVD Alert Notification")).toBe("FVD");
   });
 
   it("keeps the 3-char fallback for unmapped forms", () => {

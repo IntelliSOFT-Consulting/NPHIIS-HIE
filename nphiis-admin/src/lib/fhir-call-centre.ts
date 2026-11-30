@@ -37,7 +37,7 @@ const SNOMED = "http://snomed.info/sct";
 export const LINKED_CASE_CODE = "linked-case-epid";
 /** Set by hie-auth on every call log (lib/alert-log-id.ts). */
 export const ALERT_LOG_ID_SYSTEM = "http://hie.org/identifiers/ALERT_LOG_ID";
-const EPID_SYSTEM = "http://hie.org/identifiers/EPID";
+export const EPID_SYSTEM = "http://hie.org/identifiers/EPID";
 const SYSTEM_CREATION = "system-creation";
 const CASE_INFORMATION = "case-information";
 const OBSERVATION_PAGE_SIZE = 1000;
@@ -152,7 +152,40 @@ function responseItems(answered: AnsweredItem[], form: FhirQuestionnaire): Resou
   return walk(callLogSections(form));
 }
 
+function finishedItems(answered: AnsweredItem[], form: FhirQuestionnaire, kind: AlertKind, old?: Resource[]): Resource[] {
+  const items = responseItems(answered, form);
+  return kind.finishItems ? kind.finishItems(items, old) : items;
+}
+
 /* ── Resources ──────────────────────────────────────────────────────────── */
+
+/**
+ * A kind of alert record. Alert logs and FVD alerts are saved the same way (Patient + Encounter
+ * + QuestionnaireResponse + one Observation per answer) and differ only in these.
+ */
+export interface AlertKind {
+  /** Patient identifier system; its value is the Encounter id. */
+  system: string;
+  /** Encounter.reasonCode. */
+  reason: string;
+  newForm: FhirQuestionnaire;
+  /** The form a saved record is edited in. */
+  formFor: (payload: CallLogPayload) => FhirQuestionnaire;
+  /** The form whose questions read a record with these linkIds. */
+  formForLinkIds: (linkIds: string[]) => FhirQuestionnaire;
+  person: (payload: CallLogPayload) => Pick<Resource, "name" | "gender" | "telecom" | "address">;
+  /** Last change to the response's items (`old`: the saved ones, when editing). */
+  finishItems?: (items: Resource[], old?: Resource[]) => Resource[];
+}
+
+export const CALL_LOG_KIND: AlertKind = {
+  system: CALL_LOG_SYSTEM,
+  reason: CALL_LOG_REASON,
+  newForm: CALL_LOG_FORM,
+  formFor: formOf,
+  formForLinkIds,
+  person: personFields,
+};
 
 /** No reporting facility is picked on a call log, so the managing location is the app's "unknown" one. */
 function managingLocation(resource: string) {
@@ -221,9 +254,9 @@ export function personFields(payload: CallLogPayload): Pick<Resource, "name" | "
   };
 }
 
-function withPerson(patient: Resource, payload: CallLogPayload): Resource {
+function withPerson(patient: Resource, payload: CallLogPayload, kind: AlertKind): Resource {
   const out: Resource = { ...patient };
-  for (const [k, v] of Object.entries(personFields(payload))) {
+  for (const [k, v] of Object.entries(kind.person(payload))) {
     if (v === undefined) delete out[k];
     else out[k] = v;
   }
@@ -282,11 +315,16 @@ export interface CreateContext {
 }
 
 /**
- * The transaction that saves a new alert log, always on the triage form. Ids are
+ * The transaction that saves a new record, always on the kind's current form. Ids are
  * client-assigned (PUT), as the mobile sync does.
  */
-export function buildCreateBundle(input: CallLogPayload, ctx: CreateContext = {}): TransactionBundle {
-  const payload = cleanPayload(input, CALL_LOG_FORM);
+export function buildCreateBundle(
+  input: CallLogPayload,
+  ctx: CreateContext = {},
+  kind: AlertKind = CALL_LOG_KIND,
+): TransactionBundle {
+  const form = kind.newForm;
+  const payload = cleanPayload(input, form);
   const now = ctx.now ?? new Date();
   const newId = ctx.newId ?? (() => crypto.randomUUID());
   const issued = now.toISOString();
@@ -295,7 +333,7 @@ export function buildCreateBundle(input: CallLogPayload, ctx: CreateContext = {}
   const encounterId = newId();
   const responseId = newId();
   const practitioner = ctx.practitionerId ? { reference: `Practitioner/${ctx.practitionerId}` } : undefined;
-  const answered = answeredItems(payload, CALL_LOG_FORM);
+  const answered = answeredItems(payload, form);
 
   const patient = withPerson(
     stamped("patient", {
@@ -305,14 +343,15 @@ export function buildCreateBundle(input: CallLogPayload, ctx: CreateContext = {}
       identifier: [
         creationIdentifier(stamp),
         {
-          system: CALL_LOG_SYSTEM,
+          system: kind.system,
           value: encounterId,
-          type: { coding: [{ system: CALL_LOG_SYSTEM, code: CALL_LOG_SYSTEM, display: CALL_LOG_SYSTEM }], text: encounterId },
+          type: { coding: [{ system: kind.system, code: kind.system, display: kind.system }], text: encounterId },
         },
       ],
       ...(practitioner ? { generalPractitioner: [practitioner] } : {}),
     }),
     payload,
+    kind,
   );
 
   const encounter = stamped("encounter", {
@@ -323,7 +362,7 @@ export function buildCreateBundle(input: CallLogPayload, ctx: CreateContext = {}
     subject: { reference: `Patient/${patientId}` },
     identifier: [creationIdentifier(stamp)],
     reasonCode: [
-      { coding: [{ code: CALL_LOG_REASON }] },
+      { coding: [{ code: kind.reason }] },
       { coding: [{ system: CASE_INFORMATION, code: CASE_INFORMATION, display: CASE_INFORMATION }], text: CASE_INFORMATION },
     ],
     ...(practitioner ? { participant: [{ individual: practitioner }] } : {}),
@@ -337,7 +376,7 @@ export function buildCreateBundle(input: CallLogPayload, ctx: CreateContext = {}
     encounter: { reference: `Encounter/${encounterId}` },
     authored: issued,
     ...(practitioner ? { author: practitioner } : {}),
-    item: responseItems(answered, CALL_LOG_FORM),
+    item: finishedItems(answered, form, kind),
   });
 
   const refs = { patientId, encounterId, practitionerId: ctx.practitionerId, issued };
@@ -377,11 +416,11 @@ async function postTransaction(bundle: TransactionBundle, token: string): Promis
   }
 }
 
-function callLogEncounterId(patient: Resource): string | undefined {
-  return patient.identifier?.find((i: Resource) => i.system === CALL_LOG_SYSTEM)?.value;
+function callLogEncounterId(patient: Resource, system = CALL_LOG_SYSTEM): string | undefined {
+  return patient.identifier?.find((i: Resource) => i.system === system)?.value;
 }
 
-function officialEpid(patient: Resource): string | undefined {
+export function officialEpid(patient: Resource): string | undefined {
   const id = patient.identifier?.find(
     (i: Resource) =>
       i.use === "official" &&
@@ -391,12 +430,12 @@ function officialEpid(patient: Resource): string | undefined {
 }
 
 const obsCode = (o: Resource): string | undefined => o.code?.coding?.[0]?.code;
-const obsValue = (o: Resource): string | undefined =>
+export const obsValue = (o: Resource): string | undefined =>
   o.valueString ?? o.valueCodeableConcept?.text ?? o.valueCodeableConcept?.coding?.[0]?.display ?? o.valueDateTime;
-const subjectId = (o: Resource): string => (o.subject?.reference ?? "").replace(/^Patient\//, "");
+export const subjectId = (o: Resource): string => (o.subject?.reference ?? "").replace(/^Patient\//, "");
 
 /** Latest Observation per code (by lastUpdated). */
-function latestByCode(observations: Resource[]): Map<string, Resource> {
+export function latestByCode(observations: Resource[]): Map<string, Resource> {
   const sorted = [...observations].sort((a, b) =>
     (a.meta?.lastUpdated ?? "").localeCompare(b.meta?.lastUpdated ?? ""),
   );
@@ -428,7 +467,7 @@ const SUMMARY_CODES = [
 ];
 
 /** "2026-11-23" and "10:15:00" (Kenya time) → "2026-11-23T10:15:00+03:00"; the date alone without a time. */
-function receivedAt(date?: string, time?: string): string | undefined {
+export function receivedAt(date?: string, time?: string): string | undefined {
   if (!date) return undefined;
   // Earlier call logs keep a full dateTime here.
   if (date.includes("T")) return date;
@@ -481,7 +520,7 @@ function codesFromDisplay(item: QuestionnaireItem, text: string): string[] {
 }
 
 /** The form's answers from a QuestionnaireResponse. */
-export function payloadFromResponse(response: Resource): CallLogPayload {
+export function payloadFromResponse(response: Resource, kind: AlertKind = CALL_LOG_KIND): CallLogPayload {
   const linkIds: string[] = [];
   const collect = (list: Resource[] = []) => {
     for (const ri of list) {
@@ -490,7 +529,7 @@ export function payloadFromResponse(response: Resource): CallLogPayload {
     }
   };
   collect(response.item);
-  const items = callLogItems(formForLinkIds(linkIds));
+  const items = callLogItems(kind.formForLinkIds(linkIds));
   const payload: CallLogPayload = { answers: {}, locations: {} };
   const walk = (list: Resource[] = []) => {
     for (const ri of list) {
@@ -524,9 +563,9 @@ export function payloadFromResponse(response: Resource): CallLogPayload {
 }
 
 /** The form's answers from the per-answer Observations, for logs whose response is missing. */
-export function payloadFromObservations(observations: Resource[]): CallLogPayload {
+export function payloadFromObservations(observations: Resource[], kind: AlertKind = CALL_LOG_KIND): CallLogPayload {
   const latest = latestByCode(observations);
-  const items = callLogItems(formForLinkIds(latest.keys()));
+  const items = callLogItems(kind.formForLinkIds(Array.from(latest.keys())));
   const payload: CallLogPayload = { answers: {}, locations: {} };
   for (const [code, o] of Array.from(latest)) {
     const item = items.get(code);
@@ -549,9 +588,9 @@ export interface LoadedCallLog {
   observations: Resource[];
 }
 
-async function loadCallLog(patientId: string, token: string): Promise<LoadedCallLog> {
+export async function loadCallLog(patientId: string, token: string, system = CALL_LOG_SYSTEM): Promise<LoadedCallLog> {
   const patient = await getResource(`Patient/${encodeURIComponent(patientId)}`, token);
-  const encounterId = patient ? callLogEncounterId(patient) : undefined;
+  const encounterId = patient ? callLogEncounterId(patient, system) : undefined;
   if (!patient || !encounterId || patient.active === false) throw new CallLogNotFoundError(patientId);
   const encRef = `Encounter/${encounterId}`;
   const [encounter, responses, observations] = await Promise.all([
@@ -586,8 +625,9 @@ export async function createCallLog(
   payload: CallLogPayload,
   ctx: { practitionerId?: string },
   token: string,
+  kind: AlertKind = CALL_LOG_KIND,
 ): Promise<string> {
-  const bundle = buildCreateBundle(payload, ctx);
+  const bundle = buildCreateBundle(payload, ctx, kind);
   await postTransaction(bundle, token);
   return bundle.entry[0].resource!.id as string;
 }
@@ -601,19 +641,20 @@ export function buildUpdateBundle(
   log: LoadedCallLog,
   input: CallLogPayload,
   ctx: CreateContext = {},
+  kind: AlertKind = CALL_LOG_KIND,
 ): TransactionBundle {
   // An alert keeps the form it was saved with: earlier call logs stay on the call-log form.
-  const form = formOf(input);
+  const form = kind.formFor(input);
   const payload = cleanPayload(input, form);
   const now = ctx.now ?? new Date();
   const newId = ctx.newId ?? (() => crypto.randomUUID());
   const issued = now.toISOString();
   const answered = answeredItems(payload, form);
   const practitionerId = ctx.practitionerId;
-  const entries: BundleEntry[] = [put(withPerson(log.patient, payload))];
+  const entries: BundleEntry[] = [put(withPerson(log.patient, payload, kind))];
 
   const response: Resource = log.response
-    ? { ...log.response, status: "completed", item: responseItems(answered, form) }
+    ? { ...log.response, status: "completed", item: finishedItems(answered, form, kind, log.response.item) }
     : stamped("questionnaire", {
         resourceType: "QuestionnaireResponse",
         id: newId(),
@@ -622,7 +663,7 @@ export function buildUpdateBundle(
         encounter: { reference: `Encounter/${log.encounterId}` },
         authored: issued,
         ...(practitionerId ? { author: { reference: `Practitioner/${practitionerId}` } } : {}),
-        item: responseItems(answered, form),
+        item: finishedItems(answered, form, kind),
       });
   entries.push(put(response));
 
@@ -655,14 +696,23 @@ export function buildUpdateBundle(
   return { resourceType: "Bundle", type: "transaction", entry: entries };
 }
 
+export async function saveUpdate(
+  log: LoadedCallLog,
+  payload: CallLogPayload,
+  ctx: { practitionerId?: string },
+  token: string,
+  kind: AlertKind = CALL_LOG_KIND,
+): Promise<void> {
+  await postTransaction(buildUpdateBundle(log, payload, ctx, kind), token);
+}
+
 export async function updateCallLog(
   patientId: string,
   payload: CallLogPayload,
   ctx: { practitionerId?: string },
   token: string,
 ): Promise<void> {
-  const log = await loadCallLog(patientId, token);
-  await postTransaction(buildUpdateBundle(log, payload, ctx), token);
+  await saveUpdate(await loadCallLog(patientId, token), payload, ctx, token);
 }
 
 /**
@@ -714,20 +764,25 @@ const SEARCH_CODES = [
   L.village,
 ];
 
-async function idsMatching(term: string, token: string): Promise<Set<string>> {
+export async function idsMatching(
+  term: string,
+  token: string,
+  codes: string[] = SEARCH_CODES,
+  idSystem: string = ALERT_LOG_ID_SYSTEM,
+): Promise<Set<string>> {
   const [observations, byLogId] = await Promise.all([
     searchAll<Resource>(
       `${FHIR_BASE_URL}/Observation?${new URLSearchParams({
-        code: SEARCH_CODES.join(","),
+        code: codes.join(","),
         "value-string:contains": term,
         _elements: "subject",
         _count: String(OBSERVATION_PAGE_SIZE),
       })}`,
       token,
     ),
-    // The Alert Log ID lives on the Patient (exact match).
+    // The Alert Log ID (or EPID) lives on the Patient (exact match).
     searchAll<Resource>(
-      `${FHIR_BASE_URL}/Patient?${new URLSearchParams({ identifier: `${ALERT_LOG_ID_SYSTEM}|${term.toUpperCase()}`, _elements: "id" })}`,
+      `${FHIR_BASE_URL}/Patient?${new URLSearchParams({ identifier: `${idSystem}|${term.toUpperCase()}`, _elements: "id" })}`,
       token,
     ),
   ]);
@@ -735,8 +790,13 @@ async function idsMatching(term: string, token: string): Promise<Set<string>> {
 }
 
 /** Logs whose current answer to `linkId` is the option `code`. */
-async function idsAnswering(linkId: string, code: string, token: string): Promise<Set<string>> {
-  const item = callLogItems().get(linkId);
+export async function idsAnswering(
+  linkId: string,
+  code: string,
+  token: string,
+  form: FhirQuestionnaire = CALL_LOG_FORM,
+): Promise<Set<string>> {
+  const item = callLogItems(form).get(linkId);
   const display = item ? choiceDisplay(item, code) : code;
   const observations = await searchAll<Resource>(
     `${FHIR_BASE_URL}/Observation?${new URLSearchParams({
@@ -752,7 +812,7 @@ async function idsAnswering(linkId: string, code: string, token: string): Promis
   return new Set(Array.from(latest).filter(([, v]) => v === display).map(([id]) => id));
 }
 
-function intersect(a: Set<string> | undefined, b: Set<string>): Set<string> {
+export function intersect(a: Set<string> | undefined, b: Set<string>): Set<string> {
   return a ? new Set(Array.from(b).filter((id) => a.has(id))) : b;
 }
 

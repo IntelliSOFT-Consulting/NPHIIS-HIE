@@ -54,6 +54,7 @@ echo "==> VHF contact-tracing charts (RLS / contacts)"
 echo "==> Alert Log + follow-up grid + EVD snapshot"
 "${PY[@]}" "$DIR/alert_log_setup.py"
 "${PY[@]}" "$DIR/alert_log_dashboard_setup.py"
+"${PY[@]}" "$DIR/fvd_alerts_setup.py"
 "${PY[@]}" "$DIR/vhf_followup_grid_setup.py"
 "${PY[@]}" "$DIR/evd_snapshot_setup.py" || true
 

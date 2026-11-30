@@ -5,7 +5,7 @@ import { useAuth } from '@/lib/auth-context';
 import SupersetDashboard from '../SupersetDashboard';
 
 interface ReportTab {
-  id: 'vhf' | 'idsr_cbs' | 'afp';
+  id: 'vhf' | 'contacts' | 'alert_log' | 'fvd' | 'evd_snapshot' | 'idsr_cbs' | 'afp';
   label: string;
   dashboardId: string;
   feature: 'REPORTS_VIEW_IDSR' | 'VHF_REPORTS';
@@ -23,13 +23,20 @@ const AFP_DASHBOARD_ID = process.env.NEXT_PUBLIC_SUPERSET_DASHBOARD_AFP ?? '';
 const VHF_DASHBOARD_ID =
   process.env.NEXT_PUBLIC_SUPERSET_DASHBOARD_VHF ?? 'f7c7ba20-bbfb-57f8-ab96-a7e44eb07da7';
 
+const CONTACTS_DASHBOARD_ID = '5f9bceb6-0753-5dd0-8217-7f78abdad7a1';
+const ALERT_LOG_DASHBOARD_ID = 'c4e0f945-2e86-5bda-8634-f524a9654842';
+const FVD_DASHBOARD_ID = '413ad521-2c14-5c3c-a959-33f8df0fab4e';
+const EVD_DASHBOARD_ID =
+  process.env.NEXT_PUBLIC_SUPERSET_DASHBOARD_EVD_SNAPSHOT ?? 'd3088997-6780-5c10-b116-1520fcbfaa63';
+
 interface ReportsSectionProps {
   title?: string;
   subtitle?: string;
   height?: string;
 }
 
-// Reusable reports block for dashboards: the VHF dashboards first, then IDSR
+// Reusable reports block for dashboards (all of them here, so nobody needs to open Superset):
+// the VHF and outbreak dashboards first, then IDSR
 // Case-Based Surveillance (which contains the MOH 503 / MOH 502 tabs) and AFP. Renders
 // nothing when the user has no report access, so panels can drop it in
 // unconditionally.
@@ -49,6 +56,10 @@ export default function ReportsSection({
         dashboardId: VHF_DASHBOARD_ID,
         feature: 'VHF_REPORTS',
       },
+      { id: 'contacts', label: 'Contact Tracing', dashboardId: CONTACTS_DASHBOARD_ID, feature: 'VHF_REPORTS' },
+      { id: 'alert_log', label: 'Alert Log', dashboardId: ALERT_LOG_DASHBOARD_ID, feature: 'VHF_REPORTS' },
+      { id: 'fvd', label: 'FVD Alerts', dashboardId: FVD_DASHBOARD_ID, feature: 'VHF_REPORTS' },
+      { id: 'evd_snapshot', label: 'EVD Snapshot', dashboardId: EVD_DASHBOARD_ID, feature: 'VHF_REPORTS' },
       {
         id: 'idsr_cbs',
         label: 'IDSR Case-Based Surveillance',
@@ -96,7 +107,7 @@ export default function ReportsSection({
 
       {visible.length > 1 && (
         <div className="border-b border-nphi-100/60">
-          <nav className="-mb-px flex gap-6" aria-label="Reports">
+          <nav className="-mb-px flex gap-6 overflow-x-auto" aria-label="Reports">
             {visible.map((tab) => (
               <button
                 key={tab.id}

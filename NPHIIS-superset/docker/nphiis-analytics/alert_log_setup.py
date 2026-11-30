@@ -18,17 +18,23 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "postgres"))
 from render import render  # noqa: E402
+from alert_datasets import ensure_dataset  # noqa: E402
 
 DATABASE_NAME = "NPHIIS Analytics (Postgres)"
 DATASET_NAME = "Alert Log Line List"
 RLS_LIKE = "vhf_contacts (Postgres)"  # its row-level security rules cover this dataset too
 SQL_FILE = "alert_log_line_list.sql"
-DATE_COLUMNS = ("Date Alerted", "Epi Week", "Onset Date", "True Onset", "Specimen Date", "Investigated")
+ANSWERS_DATASET = "Alert Answers"
+ANSWERS_SQL = "alert_answers.sql"
+DATE_COLUMNS = ("Date Alerted", "Epi Week", "Onset Date", "True Onset", "Specimen Date", "Investigated", "First Noticed")
 METRICS = [
     ("count_alerts", "Alerts", "COUNT(*)"),
     ("meets_definition", "Meet case definition", "COUNT(*) FILTER (WHERE LOWER(\"Meets Definition\") = 'yes')"),
     ("samples_taken", "Samples taken", "COUNT(*) FILTER (WHERE LOWER(\"Sample Taken\") = 'yes')"),
     ("deceased", "Deceased", "COUNT(*) FILTER (WHERE LOWER(\"Vital Status\") = 'deceased')"),
+    ("suspected_cases", "Suspected cases", 'SUM("Suspected Cases")'),
+    ("deaths", "Deaths", 'SUM("Deaths")'),
+    ("high_risk", "High or critical risk", "COUNT(*) FILTER (WHERE \"Risk Level\" IN ('High', 'Critical'))"),
     ("avg_days_to_visit", "Average days to visit", 'AVG("Visit Lag")'),
 ]
 
@@ -45,6 +51,11 @@ def main():
         if pg is None:
             print(f"SKIP: no database {DATABASE_NAME!r}; run vhf_postgres_setup.py first")
             return
+        # One row per alert x ticked option, for charts of the questions that take several answers.
+        ensure_dataset(
+            db, pg, ANSWERS_DATASET, ANSWERS_SQL,
+            "One row per alert and ticked answer (Alert Log and FVD alerts)", ("Date Alerted",), RLS_LIKE,
+        )
         ds = db.session.query(SqlaTable).filter_by(table_name=DATASET_NAME, database_id=pg.id).one_or_none()
         if ds is None:
             ds = SqlaTable(table_name=DATASET_NAME, database_id=pg.id, schema="public")
