@@ -70,7 +70,7 @@ export function Modal({
   children: ReactNode;
 }) {
   return (
-    <div className="fixed inset-0 bg-nphi-900/40 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+    <div className="!mt-0 fixed inset-0 bg-nphi-900/40 backdrop-blur-sm flex items-center justify-center p-4 z-50">
       <div className="bg-white rounded-3xl shadow-card-lg w-full max-w-4xl max-h-[90vh] flex flex-col">
         <div className="flex items-center justify-between px-6 py-4 border-b border-nphi-100/60">
           <h3 className="text-lg font-semibold text-nphi-900">{title}</h3>

@@ -252,7 +252,7 @@ export default function FvdAlertsView() {
           </div>
 
           {!loaded ? (
-            <TableSkeleton rows={6} cols={8} />
+            <TableSkeleton rows={6} cols={7} />
           ) : (
             <div className={`card overflow-hidden transition-opacity ${loading ? 'opacity-60' : ''}`}>
               {alerts.length === 0 ? (
@@ -270,7 +270,7 @@ export default function FvdAlertsView() {
                   <table className="min-w-full divide-y divide-nphi-100 text-sm">
                     <thead className="bg-gray-50/80">
                       <tr className="text-left">
-                        {['EPID', 'Received', 'Nature', 'Case / event', 'Location', 'Source', 'Symptoms', 'Conclusion'].map((h) => (
+                        {['EPID', 'Conclusion', 'Received', 'Case / event', 'Location', 'Source', 'Symptoms'].map((h) => (
                           <th key={h} className="px-4 py-3 font-medium text-gray-600">
                             {h}
                           </th>
@@ -293,18 +293,20 @@ export default function FvdAlertsView() {
                             </div>
                             {a.reference && <div className="text-xs text-gray-500">Ref {a.reference}</div>}
                           </td>
-                          <td className="px-4 py-3 whitespace-nowrap text-gray-800">{formatDateTime(a.receivedAt)}</td>
-                          <td className="px-4 py-3 text-gray-700">{a.nature ?? '—'}</td>
-                          <td className="px-4 py-3 text-gray-700 max-w-xs truncate">{a.subject ?? '—'}</td>
+                          <td className="px-4 py-3">
+                            <ConclusionChip value={a.conclusion} />
+                          </td>
+                          <td className="px-4 py-3 text-gray-800 min-w-[7rem]">{formatDateTime(a.receivedAt)}</td>
+                          <td className="px-4 py-3 text-gray-700 max-w-[14rem]">
+                            <div className="truncate">{a.subject ?? '—'}</div>
+                            {a.nature && <div className="text-xs text-gray-500">{a.nature}</div>}
+                          </td>
                           <td className="px-4 py-3 text-gray-700">
                             <div>{[a.county, a.subCounty].filter(Boolean).join(' / ') || '—'}</div>
                             {a.village && <div className="text-xs text-gray-500">{a.village}</div>}
                           </td>
                           <td className="px-4 py-3 text-gray-700">{a.source ?? '—'}</td>
-                          <td className="px-4 py-3 text-gray-700 max-w-xs truncate">{a.symptoms ?? '—'}</td>
-                          <td className="px-4 py-3">
-                            <ConclusionChip value={a.conclusion} />
-                          </td>
+                          <td className="px-4 py-3 text-gray-700 max-w-[12rem] truncate">{a.symptoms ?? '—'}</td>
                         </tr>
                       ))}
                     </tbody>

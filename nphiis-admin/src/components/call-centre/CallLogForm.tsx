@@ -279,7 +279,7 @@ export default function CallLogForm({
                       label={labelFor(it)}
                       htmlFor={`f-${it.linkId}`}
                       required={it.required}
-                      hint={!shownError && (isAuto(it.linkId) ? AUTO_HINTS[it.linkId] ?? 'Your account' : fieldHint(it))}
+                      hint={!shownError && (isAuto(it.linkId) ? (initial ? null : AUTO_HINTS[it.linkId] ?? 'Your account') : fieldHint(it))}
                       error={shownError}
                     >
                       {location ? (

@@ -7,7 +7,6 @@ import type { CallLogPayload, LocationAnswer } from "./call-centre";
 import {
   type AlertKind,
   CallLogNotFoundError,
-  EPID_SYSTEM,
   createCallLog,
   idsAnswering,
   idsMatching,
@@ -220,7 +219,7 @@ export interface FvdPage {
 export async function listFvdAlerts(token: string, scope: RumourScope | null, query: FvdQuery): Promise<FvdPage> {
   const { page, pageSize } = query;
   const sets = await Promise.all([
-    query.search ? idsMatching(query.search, token, SEARCH_CODES, EPID_SYSTEM) : undefined,
+    query.search ? idsMatching(query.search, token, SEARCH_CODES, "") : undefined,
     query.conclusion ? idsAnswering(F.conclusion, query.conclusion, token, FVD_MOBILE_FORM) : undefined,
     query.nature ? idsAnswering(F.nature, query.nature, token, FVD_MOBILE_FORM) : undefined,
   ]);

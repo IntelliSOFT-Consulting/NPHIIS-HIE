@@ -37,7 +37,7 @@ const SNOMED = "http://snomed.info/sct";
 export const LINKED_CASE_CODE = "linked-case-epid";
 /** Set by hie-auth on every call log (lib/alert-log-id.ts). */
 export const ALERT_LOG_ID_SYSTEM = "http://hie.org/identifiers/ALERT_LOG_ID";
-export const EPID_SYSTEM = "http://hie.org/identifiers/EPID";
+const EPID_SYSTEM = "http://hie.org/identifiers/EPID";
 const SYSTEM_CREATION = "system-creation";
 const CASE_INFORMATION = "case-information";
 const OBSERVATION_PAGE_SIZE = 1000;
@@ -768,6 +768,7 @@ export async function idsMatching(
   term: string,
   token: string,
   codes: string[] = SEARCH_CODES,
+  /** Identifier system of the record's number; "" for EPIDs, which are saved without one. */
   idSystem: string = ALERT_LOG_ID_SYSTEM,
 ): Promise<Set<string>> {
   const [observations, byLogId] = await Promise.all([
@@ -782,7 +783,7 @@ export async function idsMatching(
     ),
     // The Alert Log ID (or EPID) lives on the Patient (exact match).
     searchAll<Resource>(
-      `${FHIR_BASE_URL}/Patient?${new URLSearchParams({ identifier: `${idSystem}|${term.toUpperCase()}`, _elements: "id" })}`,
+      `${FHIR_BASE_URL}/Patient?${new URLSearchParams({ identifier: `${idSystem ? `${idSystem}|` : ""}${term.toUpperCase()}`, _elements: "id" })}`,
       token,
     ),
   ]);

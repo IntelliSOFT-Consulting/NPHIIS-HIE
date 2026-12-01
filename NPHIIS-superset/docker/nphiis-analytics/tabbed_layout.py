@@ -11,12 +11,17 @@ made later in the Superset UI survive deploys, unless force=True.
 import json
 
 
-def _chart(pos, cid, slice_, width, height, parents):
+def _chart(pos, cid, slice_, width, height, parents, title=""):
     pos[cid] = {
         "children": [], "id": cid, "type": "CHART", "parents": parents,
         "meta": {"chartId": slice_.id, "sliceName": slice_.slice_name, "width": width,
                  "height": height, "uuid": str(slice_.uuid)},
     }
+    # "Alert Log - by county" reads "By county" on the Alert Log dashboard.
+    prefix = f"{title} - "
+    if title and slice_.slice_name.startswith(prefix):
+        short = slice_.slice_name[len(prefix):]
+        pos[cid]["meta"]["sliceNameOverride"] = short[:1].upper() + short[1:]
 
 
 def build_position(prefix, title, tabs, by_name):
@@ -45,7 +50,7 @@ def build_position(prefix, title, tabs, by_name):
                                      "parents": top + [tab_id], "meta": {"background": "BACKGROUND_TRANSPARENT"}}
             cid = f"CHART-{row_id[4:]}-{c}"
             row["children"].append(cid)
-            _chart(pos, cid, s, width, height, top + [tab_id, row_id])
+            _chart(pos, cid, s, width, height, top + [tab_id, row_id], title)
             placed.add(name)
 
     for key, text, rows in tabs:
