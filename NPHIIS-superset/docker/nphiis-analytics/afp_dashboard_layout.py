@@ -35,9 +35,11 @@ TABS = [
     ]),
 ]
 # Paged legends ("1/3") in narrow tiles: wrap them instead.
+# The Postgres port of afp_subcounty_surveillance_status names the column "county" (Spark had
+# "County"); the old axis name failed with "Columns missing in dataset: ['County']".
 CHART_PARAMS = {
     "AFP Cases by Epi-Week": {"legendType": "plain"},
-    "Status of Sub-county Surveillance Indicators by County": {"legendType": "plain"},
+    "Status of Sub-county Surveillance Indicators by County": {"legendType": "plain", "x_axis": "county"},
     "County Surveillance Performance": {"legendType": "plain"},
     "Subcounty Surveillance Performance": {"legendType": "plain"},
     "AFP Cases by County": {"legend_position": "tl"},
