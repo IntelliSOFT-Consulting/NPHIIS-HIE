@@ -119,6 +119,15 @@ export const FEATURES = {
     "COUNTY_DISEASE_SURVEILLANCE_OFFICER",
     "SUBCOUNTY_DISEASE_SURVEILLANCE_OFFICER",
   ],
+  // Outbreak Response > Alert Management (FVD Alert Notification Form). Same people as the EVD
+  // snapshot; county and sub-county officers see and log alerts for their own area.
+  FVD_ALERTS: [
+    "ADMINISTRATOR",
+    "SUPERUSER",
+    "NATIONAL_FOCAL_PERSON",
+    "COUNTY_DISEASE_SURVEILLANCE_OFFICER",
+    "SUBCOUNTY_DISEASE_SURVEILLANCE_OFFICER",
+  ],
   LAB_ACCESS: LAB_ROLES,
   // Specimens hie-auth submitted to NPHL, with their status and results.
   // Not location-scoped, so only lab and national roles see it.
@@ -166,6 +175,7 @@ export const FEATURE_PERMISSION: Record<Feature, string> = {
   VHF_REPORTS: "reports.vhf.view",
   VHF_CONTACTS: "vhf.contacts.manage",
   EVD_SNAPSHOT: "evd.snapshot.submit",
+  FVD_ALERTS: "fvd.alerts.manage",
   LAB_ACCESS: "lab.enter_results",
   SPECIMENS_VIEW: "specimens.view",
   SCREENINGS_VIEW: "screenings.view",

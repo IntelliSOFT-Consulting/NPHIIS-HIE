@@ -40,7 +40,7 @@ function RiskChip({ level }: { level?: string }) {
 }
 
 /** A dateTime in Kenya time; a date alone ("2026-11-23") without a time. */
-function formatDateTime(iso?: string): string {
+export function formatDateTime(iso?: string): string {
   if (!iso) return '—';
   if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
     const d = new Date(`${iso}T12:00:00+03:00`);
@@ -57,7 +57,7 @@ type Panel =
   | { kind: 'view'; patientId: string }
   | { kind: 'edit'; log: CallLog };
 
-function Modal({
+export function Modal({
   title,
   onClose,
   footer,
@@ -70,7 +70,7 @@ function Modal({
   children: ReactNode;
 }) {
   return (
-    <div className="fixed inset-0 bg-nphi-900/40 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+    <div className="!mt-0 fixed inset-0 bg-nphi-900/40 backdrop-blur-sm flex items-center justify-center p-4 z-50">
       <div className="bg-white rounded-3xl shadow-card-lg w-full max-w-4xl max-h-[90vh] flex flex-col">
         <div className="flex items-center justify-between px-6 py-4 border-b border-nphi-100/60">
           <h3 className="text-lg font-semibold text-nphi-900">{title}</h3>
@@ -425,7 +425,7 @@ const IN_SUMMARY = new Set([
 const SURNAME = '486402457213';
 const FIRST_NAME = '873240407472';
 
-type Row = { linkId: string; label: string; value: string; wide: boolean };
+export type Row = { linkId: string; label: string; value: string; wide: boolean };
 
 /** Answered questions of a section (nested groups flattened). */
 function answeredIn(group: QuestionnaireItem, log: CallLog, legacy: boolean): Row[] {

@@ -21,7 +21,7 @@ import {
   ShieldExclamationIcon,
 } from '@heroicons/react/24/outline';
 import { useAuth } from '@/lib/auth-context';
-import { isCallCentreOnly } from '@/lib/roles';
+import { isCallCentreOnly, type Feature } from '@/lib/roles';
 
 interface NavItem {
   name: string;
@@ -54,11 +54,18 @@ const SETTINGS_SUB_ITEMS: SettingsSubItem[] = [
   },
 ];
 
-const OUTBREAK_SUB_ITEMS: SettingsSubItem[] = [
+const OUTBREAK_SUB_ITEMS: Array<SettingsSubItem & { feature: Feature }> = [
   {
     name: 'EVD Daily Snapshot',
     href: '/outbreak-response/evd-snapshot',
     icon: ClipboardDocumentListIcon,
+    feature: 'EVD_SNAPSHOT',
+  },
+  {
+    name: 'Alert Management',
+    href: '/outbreak-response/fvd-alerts',
+    icon: BellAlertIcon,
+    feature: 'FVD_ALERTS',
   },
 ];
 
@@ -71,7 +78,8 @@ export default function Navigation() {
   const showSettings = can('SUBSCRIPTION_LOGS_VIEW');
   const settingsActive = pathname.startsWith('/settings');
   const [settingsOpen, setSettingsOpen] = useState(settingsActive);
-  const showOutbreak = can('EVD_SNAPSHOT') && !callCentreOnly;
+  const outbreakItems = OUTBREAK_SUB_ITEMS.filter((item) => can(item.feature));
+  const showOutbreak = outbreakItems.length > 0 && !callCentreOnly;
   const outbreakActive = pathname.startsWith('/outbreak-response');
   const [outbreakOpen, setOutbreakOpen] = useState(outbreakActive);
 
@@ -215,7 +223,7 @@ export default function Navigation() {
         })}
 
       {showOutbreak &&
-        renderGroup('Outbreak Response', ShieldExclamationIcon, OUTBREAK_SUB_ITEMS, outbreakActive, outbreakOpen, () =>
+        renderGroup('Outbreak Response', ShieldExclamationIcon, outbreakItems, outbreakActive, outbreakOpen, () =>
           setOutbreakOpen((open) => !open),
         )}
 

@@ -73,7 +73,7 @@ export class RumourNotFoundError extends Error {
   }
 }
 
-interface RumourPatient {
+export interface RumourPatient {
   id?: string;
   identifier?: Array<{ system?: string; value?: string }>;
   address?: Array<{ city?: string; state?: string }>;
@@ -109,11 +109,11 @@ export function rumourScopeFor(
   return undefined;
 }
 
-function sameName(a: string | undefined, b: string | undefined): boolean {
+export function sameName(a: string | undefined, b: string | undefined): boolean {
   return (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
 }
 
-function inScope(patient: RumourPatient, scope: RumourScope | null): boolean {
+export function inScope(patient: RumourPatient, scope: RumourScope | null): boolean {
   if (!scope) return true;
   const address = patient.address?.[0];
   if (scope.subCounty) return sameName(address?.state, scope.subCounty);

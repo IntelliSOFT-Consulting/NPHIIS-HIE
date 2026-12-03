@@ -78,11 +78,21 @@ export function agentLabel(name?: string, username?: string): string | undefined
 }
 
 /** Location questions, each filtered by the one before it. */
-export const LOCATION_ITEMS: Record<string, { level: "county" | "subcounty" | "ward"; parent?: string }> = {
+export type LocationLevel = "county" | "subcounty" | "ward" | "facility";
+export const LOCATION_ITEMS: Record<string, { level: LocationLevel; parent?: string }> = {
   [CALL_LOG_FIELDS.county]: { level: "county" },
   [CALL_LOG_FIELDS.subCounty]: { level: "subcounty", parent: CALL_LOG_FIELDS.county },
-  // Earlier call logs only.
+  // Earlier call logs and FVD alerts.
   [LEGACY_FIELDS.ward]: { level: "ward", parent: CALL_LOG_FIELDS.subCounty },
+  // Reporting site (FVD alerts): one set of questions per level of user.
+  ...Object.fromEntries(
+    ["", "_sub_county", "_county", "_national"].flatMap((v) => [
+      [`294367770999${v}`, { level: "county" as const }],
+      [`819946803642${v}`, { level: "subcounty" as const, parent: `294367770999${v}` }],
+      [`819943434${v}`, { level: "ward" as const, parent: `819946803642${v}` }],
+      [`819946803677${v}`, { level: "facility" as const, parent: `819943434${v}` }],
+    ]),
+  ),
 };
 
 export interface LocationAnswer {
@@ -169,9 +179,9 @@ export function sectionTitle(text: string): string {
   return text.replace(/^\s*\d+\.\s*/, "");
 }
 
-/** The form's sections (top-level groups), without the reporting-site group. */
+/** The form's sections (top-level groups), without the earlier form's reporting-site group. */
 export function callLogSections(form: FhirQuestionnaire = CALL_LOG_FORM): QuestionnaireItem[] {
-  return (form.item ?? []).filter((it) => it.linkId !== REPORTING_SITE_GROUP);
+  return (form.item ?? []).filter((it) => form !== LEGACY_CALL_LOG_FORM || it.linkId !== REPORTING_SITE_GROUP);
 }
 
 /** Answerable linkIds of the earlier Alert Log form that the triage form does not have. */
@@ -367,11 +377,11 @@ export function callLogItems(form: FhirQuestionnaire = CALL_LOG_FORM): Map<strin
 }
 
 /** The value shown to people for an answer: option display, location name, or the text itself. */
-export function answerText(payload: CallLogPayload, linkId: string): string | undefined {
+export function answerText(payload: CallLogPayload, linkId: string, form: FhirQuestionnaire = formOf(payload)): string | undefined {
   const loc = payload.locations[linkId];
   if (loc) return loc.name;
   const v = payload.answers[linkId];
   if (!v) return undefined;
-  const item = callLogItems(formOf(payload)).get(linkId);
+  const item = callLogItems(form).get(linkId);
   return item?.type === "choice" ? choiceDisplay(item, v) : v;
 }

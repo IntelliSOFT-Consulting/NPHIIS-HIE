@@ -4,6 +4,7 @@ export const REASON_CODE_CONDITIONS: Record<string, string> = {
   "MOH 505 Reporting Form": "MOH505",
   "AFP Case Information": "AFP",
   "VHF Case Information": "VHF",
+  "FVD Alert Notification": "FVD",
 };
 
 /** Unmapped reasons fall back to their first 3 characters (e.g. "Mpox Register" → "MPO"). */

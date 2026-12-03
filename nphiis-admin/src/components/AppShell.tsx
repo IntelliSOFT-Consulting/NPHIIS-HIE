@@ -43,6 +43,14 @@ export const PAGE_META: Record<
     title: 'Alert Log',
     subtitle: 'Log and review alerts and rumours reported by callers (719)',
   },
+  '/outbreak-response/evd-snapshot': {
+    title: 'Outbreak Response',
+    subtitle: 'EVD Daily Snapshot',
+  },
+  '/outbreak-response/fvd-alerts': {
+    title: 'Outbreak Response',
+    subtitle: 'Alert Management',
+  },
   '/settings': { title: 'Settings', subtitle: 'System configuration' },
   '/settings/subscription-logs': {
     title: 'Subscription logs',

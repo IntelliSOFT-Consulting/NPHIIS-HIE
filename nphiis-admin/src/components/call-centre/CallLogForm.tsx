@@ -20,7 +20,14 @@ import {
   type LinkedCase,
   type LocationAnswer,
 } from '@/lib/call-centre';
-import { isHidden, isItemEnabled, labelFor, type AnswerMap, type QuestionnaireItem } from '@/lib/questionnaires';
+import {
+  isHidden,
+  isItemEnabled,
+  labelFor,
+  type AnswerMap,
+  type FhirQuestionnaire,
+  type QuestionnaireItem,
+} from '@/lib/questionnaires';
 import { Alert } from '../ui/Alert';
 import { Field, Select } from '../ui/Field';
 import Spinner from '../ui/Spinner';
@@ -30,18 +37,21 @@ import CaseLinker from './CaseLinker';
 
 type Locations = Record<string, LocationAnswer>;
 
-/** County, sub-county or ward picker, filtered by the location picked before it. */
+/** County, sub-county, ward or facility picker, filtered by the location picked before it. */
 function LocationSelect({
   linkId,
   parentId,
   value,
   invalid,
+  locked,
   onChange,
 }: {
   linkId: string;
   parentId?: string;
   value?: LocationAnswer;
   invalid: boolean;
+  /** Fixed to the user's own area. */
+  locked?: boolean;
   onChange: (v: LocationAnswer | undefined) => void;
 }) {
   const level = LOCATION_ITEMS[linkId].level;
@@ -61,7 +71,9 @@ function LocationSelect({
         ? fhirApi.getCounties()
         : level === 'subcounty'
           ? fhirApi.getSubCounties(parentId!)
-          : fhirApi.getWards(parentId!);
+          : level === 'ward'
+            ? fhirApi.getWards(parentId!)
+            : fhirApi.getFacilities(parentId!);
     load
       .then((list) => {
         if (!cancelled) {
@@ -78,6 +90,8 @@ function LocationSelect({
 
   // A log read back without a location id: show its saved name until a new one is picked.
   const selectOptions = options.map((o) => ({ value: o.id, label: o.name }));
+  // Before the options load (or when they cannot), show the picked location itself.
+  if (value?.id && !options.some((o) => o.id === value.id)) selectOptions.unshift({ value: value.id, label: value.name });
   if (value && !value.id) selectOptions.unshift({ value: '', label: `${value.name} (pick again)` });
 
   return (
@@ -86,7 +100,7 @@ function LocationSelect({
         id={`f-${linkId}`}
         value={value?.id ?? ''}
         invalid={invalid}
-        disabled={level !== 'county' && !parentId}
+        disabled={locked || (level !== 'county' && !parentId)}
         placeholder={loading ? 'Loading…' : level !== 'county' && !parentId ? 'Pick the one above first' : 'Select…'}
         options={selectOptions}
         onChange={(id) => onChange(options.find((o) => o.id === id))}
@@ -133,17 +147,26 @@ function groupItems(group: QuestionnaireItem, answers: AnswerMap): Questionnaire
 export default function CallLogForm({
   initial,
   agentName,
+  custom,
   onSubmit,
   onCancel,
 }: {
   /** The saved log, when editing. */
   initial?: CallLogPayload;
   agentName?: string;
+  /** Another alert form (FVD): its questionnaire and first answers; no linked case or facility search. */
+  custom?: {
+    form: FhirQuestionnaire;
+    defaults: AnswerMap;
+    locations: Locations;
+    autoField: string;
+  };
   onSubmit: (payload: CallLogPayload) => Promise<Record<string, string> | void>;
   onCancel: () => void;
 }) {
   const [answers, setAnswers] = useState<AnswerMap>(() => {
     if (initial) return initial.answers;
+    if (custom) return custom.defaults;
     const now = nowInKenya();
     return {
       // When it was received defaults to now; change it for an alert received earlier.
@@ -154,10 +177,11 @@ export default function CallLogForm({
     };
   });
   // A saved alert keeps the form it was logged with; new alerts use the triage form.
-  const [form] = useState(() => (initial ? formOf(initial) : CALL_LOG_FORM));
+  const [form] = useState(() => custom?.form ?? (initial ? formOf(initial) : CALL_LOG_FORM));
   // Earlier alert logs have no "Received by" question.
-  const autoField = isLegacyForm(form) ? undefined : CALL_LOG_FIELDS.receivedBy;
-  const [locations, setLocations] = useState<Locations>(() => initial?.locations ?? {});
+  const autoField = custom ? custom.autoField : isLegacyForm(form) ? undefined : CALL_LOG_FIELDS.receivedBy;
+  const isAuto = (linkId: string) => (custom ? linkId === autoField : AUTO_FIELDS.has(linkId));
+  const [locations, setLocations] = useState<Locations>(() => initial?.locations ?? custom?.locations ?? {});
   const [linkedCase, setLinkedCase] = useState<LinkedCase | null>(() => initial?.linkedCase ?? null);
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [submitted, setSubmitted] = useState(false);
@@ -243,7 +267,7 @@ export default function CallLogForm({
                 }
                 const shownError =
                   (submitted || touched[it.linkId]) &&
-                  !AUTO_FIELDS.has(it.linkId) &&
+                  !isAuto(it.linkId) &&
                   isVisible(it.linkId, answersWithLocations, form)
                     ? errors[it.linkId] ?? null
                     : null;
@@ -255,7 +279,7 @@ export default function CallLogForm({
                       label={labelFor(it)}
                       htmlFor={`f-${it.linkId}`}
                       required={it.required}
-                      hint={!shownError && (AUTO_FIELDS.has(it.linkId) ? AUTO_HINTS[it.linkId] : fieldHint(it))}
+                      hint={!shownError && (isAuto(it.linkId) ? (initial ? null : AUTO_HINTS[it.linkId] ?? 'Your account') : fieldHint(it))}
                       error={shownError}
                     >
                       {location ? (
@@ -264,14 +288,15 @@ export default function CallLogForm({
                           parentId={location.parent ? locations[location.parent]?.id || undefined : undefined}
                           value={locations[it.linkId]}
                           invalid={!!shownError}
+                          locked={!!custom?.locations[it.linkId]}
                           onChange={(v) => {
                             setLocation(it.linkId, v);
                             setTouched((t) => ({ ...t, [it.linkId]: true }));
                           }}
                         />
-                      ) : AUTO_FIELDS.has(it.linkId) ? (
+                      ) : isAuto(it.linkId) ? (
                         <AutoValue linkId={it.linkId} value={answers[it.linkId]} />
-                      ) : it.linkId === CALL_LOG_FIELDS.facility ? (
+                      ) : !custom && it.linkId === CALL_LOG_FIELDS.facility ? (
                         <FacilitySearchInput
                           id={`f-${it.linkId}`}
                           value={answers[it.linkId] ?? ''}
@@ -298,14 +323,16 @@ export default function CallLogForm({
         );
       })}
 
-      <fieldset className="space-y-2">
-        <legend className="text-sm font-semibold text-nphi-900 pb-1">Linked case (optional)</legend>
-        <p className="text-xs text-gray-500">
-          Alert logs get no EPID of their own. If the alert is about a registered case, link it here; its EPID is
-          shown on the log. You can also link one later by editing the log.
-        </p>
-        <CaseLinker value={linkedCase} onChange={setLinkedCase} />
-      </fieldset>
+      {!custom && (
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-semibold text-nphi-900 pb-1">Linked case (optional)</legend>
+          <p className="text-xs text-gray-500">
+            Alert logs get no EPID of their own. If the alert is about a registered case, link it here; its EPID is
+            shown on the log. You can also link one later by editing the log.
+          </p>
+          <CaseLinker value={linkedCase} onChange={setLinkedCase} />
+        </fieldset>
+      )}
 
       {error && <Alert variant="error">{error}</Alert>}
 

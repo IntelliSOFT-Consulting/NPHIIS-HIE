@@ -37,9 +37,11 @@ describe("resolveAccess", () => {
             "SUBCOUNTY_DISEASE_SURVEILLANCE_OFFICER",
         ]) {
             expect(hasPermission(role, "evd.snapshot.submit")).toBe(true);
+            expect(hasPermission(role, "fvd.alerts.manage")).toBe(true);
         }
         for (const role of ["NATIONAL_VIEWER", "NATIONAL_LAB", "NATIONAL_CALL_CENTER_AGENTS", "FACILITY_SURVEILLANCE_FOCAL_PERSON", "LAB_TECHNICIAN", "VACCINATOR"]) {
             expect(hasPermission(role, "evd.snapshot.submit")).toBe(false);
+            expect(hasPermission(role, "fvd.alerts.manage")).toBe(false);
         }
     });
 

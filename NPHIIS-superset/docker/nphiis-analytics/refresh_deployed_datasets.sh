@@ -54,10 +54,23 @@ echo "==> VHF contact-tracing charts (RLS / contacts)"
 echo "==> Alert Log + follow-up grid + EVD snapshot"
 "${PY[@]}" "$DIR/alert_log_setup.py"
 "${PY[@]}" "$DIR/alert_log_dashboard_setup.py"
+"${PY[@]}" "$DIR/fvd_alerts_setup.py"
 "${PY[@]}" "$DIR/vhf_followup_grid_setup.py"
 "${PY[@]}" "$DIR/evd_snapshot_setup.py" || true
 
+echo "==> VHF dashboard tabs (layout once, chart settings every run)"
+"${PY[@]}" "$DIR/vhf_dashboard_layout.py" || true
+
 echo "==> AFP / Measles Postgres datasets + switch charts"
 "${PY[@]}" "$DIR/afp_measles_postgres_setup.py" --switch
+
+echo "==> AFP dashboard tabs (layout once, chart settings every run)"
+"${PY[@]}" "$DIR/afp_dashboard_layout.py" || true
+
+echo "==> PII policy on UI-built datasets (MOH 503 names)"
+"${PY[@]}" "$DIR/mask_ui_dataset_pii.py" || true
+
+echo "==> IDSR / AFP dashboard tidy (tile sizes, line list display)"
+"${PY[@]}" "$DIR/dashboard_tidy.py" || true
 
 echo "==> analytics datasets refreshed"

@@ -1,4 +1,5 @@
--- Alert Log line list on Postgres: one row per alert (the mobile Alert Log form, alert-rumor-log.json).
+-- Alert Log line list on Postgres: one row per alert (the Alert Triage form, alert-rumor-log.json,
+-- filled on mobile or in the admin portal's Alert Log).
 --
 -- Mobile saves each alert as a Patient with identifier system 'alert-rumor-log' and one
 -- Observation per answer, coded by linkId. The latest value per code is pivoted per patient,
@@ -6,6 +7,9 @@
 -- Alert ID is only the standard Alert Log ID; the old free-text 'alert-identifier' answer held names.
 -- Alerts saved before the form was reorganised use older codes (alert-name, alert-location,
 -- alert-signs-symptoms); they are read as a fallback so those rows are not empty.
+-- "Form" says which form an alert was saved with: 'Alert Triage' (event, risk level, recommended
+-- action) or 'Earlier Alert Log' (patient, exposure, specimen). Answers that tick several options
+-- are stored as one text ("Fever, Rash").
 -- The pipeline writes missing values as '', hence the NULLIFs.
 -- Column names avoid plain three-word names and SQL keywords: Superset rejects those in
 -- table charts as sub-queries.
@@ -95,6 +99,24 @@ o AS (
     MAX(CASE WHEN code = 'alert-investigator-name'   THEN val END) AS investigator,
     MAX(CASE WHEN code = 'alert-investigation-date'  THEN val END) AS investigation_date,
     MAX(CASE WHEN code = 'alert-description'         THEN val END) AS comments,
+    -- Alert Triage form.
+    MAX(CASE WHEN code = 'alert-time'                THEN val END) AS alert_time,
+    MAX(CASE WHEN code = 'alert-received-by'         THEN val END) AS received_by,
+    MAX(CASE WHEN code = 'alert-mode'                THEN val END) AS report_mode,
+    MAX(CASE WHEN code = 'alert-first-noticed'       THEN val END) AS first_noticed,
+    MAX(CASE WHEN code = 'alert-suspected-cases'     THEN val END) AS suspected_cases,
+    MAX(CASE WHEN code = 'alert-deaths'              THEN val END) AS deaths,
+    MAX(CASE WHEN code = 'alert-symptoms'            THEN val END) AS triage_symptoms,
+    MAX(CASE WHEN code = 'alert-symptoms-other'      THEN val END) AS triage_symptoms_other,
+    MAX(CASE WHEN code = 'alert-confirmed'           THEN val END) AS confirmed,
+    MAX(CASE WHEN code = 'alert-confirmed-source'    THEN val END) AS confirmed_source,
+    MAX(CASE WHEN code = 'alert-concerns'            THEN val END) AS concerns,
+    MAX(CASE WHEN code = 'alert-likelihood'          THEN val END) AS likelihood,
+    MAX(CASE WHEN code = 'alert-impact'              THEN val END) AS impact,
+    MAX(CASE WHEN code = 'alert-risk-level'          THEN val END) AS risk_level,
+    MAX(CASE WHEN code = 'alert-actions'             THEN val END) AS actions,
+    MAX(CASE WHEN code = 'alert-remarks'             THEN val END) AS remarks,
+    MAX(CASE WHEN code = 'alert-officer-name'        THEN val END) AS officer,
     -- Where the alert was logged from (Reporting Site group, same codes as the VHF form).
     MAX(CASE WHEN code IN ('294367770999','294367770999_county','294367770999_sub_county','294367770999_national') THEN val END) AS site_county,
     MAX(CASE WHEN code IN ('819946803642','819946803642_county','819946803642_sub_county','819946803642_national') THEN val END) AS site_subcounty
@@ -105,7 +127,12 @@ SELECT
   {% if cache_key_wrapper is defined %}{% set _ = cache_key_wrapper('pii:' ~ (can_view_pii()|string)) %}{% endif %}
   CASE WHEN {{ can_view_pii() | tojson }} THEN a.patient_id END AS "Patient ID",
   a.alert_log_id                                       AS "Alert ID",
+  CASE WHEN COALESCE(o.risk_level, o.report_mode, o.received_by, o.first_noticed) IS NOT NULL
+       THEN 'Alert Triage' ELSE 'Earlier Alert Log' END AS "Form",
   nphiis.to_date_safe(o.alert_date)                    AS "Date Alerted",
+  SUBSTRING(o.alert_time FROM 1 FOR 5)                 AS "Time Received",
+  o.received_by                                        AS "Received By",
+  o.report_mode                                        AS "Mode",
   DATE_TRUNC('week', nphiis.to_date_safe(o.alert_date))::date AS "Epi Week",
   COALESCE(NULLIF(o.source_other, ''), o.source)       AS "Source",
   COALESCE(o.reporting_facility, o.legacy_location)    AS "Reported By",
@@ -128,6 +155,8 @@ SELECT
   nphiis.to_date_safe(o.onset_date)                    AS "Onset Date",
   nphiis.to_date_safe(o.true_onset_date)               AS "True Onset",
   COALESCE(
+    -- Triage: the ticked symptoms, with "Other" (the last option) spelled out.
+    REGEXP_REPLACE(o.triage_symptoms, '(^|, )Other$', '\1') || CASE WHEN o.triage_symptoms ~ '(^|, )Other$' THEN COALESCE(o.triage_symptoms_other, 'Other') ELSE '' END,
     NULLIF(CONCAT_WS(', ',
       CASE WHEN LOWER(o.fever) = 'yes'                THEN 'Fever' END,
       CASE WHEN LOWER(o.headache) = 'yes'             THEN 'Headache' END,
@@ -141,12 +170,13 @@ SELECT
       CASE WHEN LOWER(o.vomiting) = 'yes'             THEN 'Vomiting' END,
       CASE WHEN LOWER(o.unexplained_bleeding) = 'yes' THEN 'Unexplained bleeding' END), ''),
     o.legacy_symptoms)                                 AS "Symptoms",
+  COALESCE(CARDINALITY(STRING_TO_ARRAY(o.triage_symptoms, ', ')),
   (CASE WHEN LOWER(o.fever) = 'yes' THEN 1 ELSE 0 END + CASE WHEN LOWER(o.headache) = 'yes' THEN 1 ELSE 0 END
    + CASE WHEN LOWER(o.chills) = 'yes' THEN 1 ELSE 0 END + CASE WHEN LOWER(o.weakness) = 'yes' THEN 1 ELSE 0 END
    + CASE WHEN LOWER(o.joint_pain) = 'yes' THEN 1 ELSE 0 END + CASE WHEN LOWER(o.fatigue) = 'yes' THEN 1 ELSE 0 END
    + CASE WHEN LOWER(o.muscle_pain) = 'yes' THEN 1 ELSE 0 END + CASE WHEN LOWER(o.diarrhoea) = 'yes' THEN 1 ELSE 0 END
    + CASE WHEN LOWER(o.nose_bleeding) = 'yes' THEN 1 ELSE 0 END + CASE WHEN LOWER(o.vomiting) = 'yes' THEN 1 ELSE 0 END
-   + CASE WHEN LOWER(o.unexplained_bleeding) = 'yes' THEN 1 ELSE 0 END) AS "Symptom Count",
+   + CASE WHEN LOWER(o.unexplained_bleeding) = 'yes' THEN 1 ELSE 0 END)) AS "Symptom Count",
   o.known_contact                                      AS "Known Contact",
   o.known_case                                         AS "Known Case",
   o.travelled                                          AS "Travelled",
@@ -160,7 +190,20 @@ SELECT
   nphiis.to_date_safe(o.investigation_date)            AS "Investigated",
   -- Days from the alert to the field investigation.
   nphiis.to_date_safe(o.investigation_date) - nphiis.to_date_safe(o.alert_date) AS "Visit Lag",
-  o.comments                                           AS "Comments",
+  nphiis.to_date_safe(o.first_noticed)                 AS "First Noticed",
+  nphiis.to_int_safe(o.suspected_cases)                AS "Suspected Cases",
+  nphiis.to_int_safe(o.deaths)                         AS "Deaths",
+  o.confirmed                                          AS "Confirmed",
+  CASE WHEN {{ can_view_pii() | tojson }} THEN o.confirmed_source END AS "Confirming Source",
+  o.concerns                                           AS "Concerns",
+  nphiis.to_int_safe(o.likelihood)                     AS "Likelihood",
+  nphiis.to_int_safe(o.impact)                         AS "Impact",
+  o.risk_level                                         AS "Risk Level",
+  o.actions                                            AS "Actions",
+  -- Free text can name people.
+  CASE WHEN {{ can_view_pii() | tojson }} THEN o.remarks END AS "Remarks",
+  o.officer                                            AS "Officer",
+  CASE WHEN {{ can_view_pii() | tojson }} THEN o.comments END AS "Comments",
   o.site_county                                        AS "Logged County",
   o.site_subcounty                                     AS "Logged Subcounty",
   -- Area columns for row-level security (the person's county / sub-county of residence), upper-case
