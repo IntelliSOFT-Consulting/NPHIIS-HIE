@@ -11,7 +11,9 @@ import {
     screeningTypeOf,
     reportingSiteFromLocationInfo,
     validateScreeningPayload,
+    supplementFromQuestionnaireResponse,
 } from "./screening";
+import { SCREENING_INTAKE_SUPPLEMENT_URL } from "./screening-supplement";
 import { countryCoding } from "./vhf-countries";
 
 const valid = {
@@ -115,6 +117,36 @@ describe("validateScreeningPayload", () => {
         });
         expect(r.ok).toBe(false);
         if (!r.ok) expect(r.errors.length).toBeGreaterThanOrEqual(4);
+    });
+
+    it("accepts secondary screening, referral and officer remarks", () => {
+        const r = validateScreeningPayload({
+            ...valid,
+            screeningId: "EVD-20261125-0004",
+            officerRemarks: ["This good"],
+            secondaryScreening: {
+                screenedAt: "2026-11-25T16:39:52.165580+03:00",
+                outcome: { code: "exposure_only", label: "Exposure only (no symptoms)" },
+                symptoms: [{ code: "fever", answer: "yes" }],
+                exposures: [{ code: "affected_area", answer: "yes" }],
+                lastExposureDate: "2026-11-24",
+            },
+            referral: {
+                referredAt: "2026-11-25T16:34:00+03:00",
+                facility: { name: "Kenyatta National Hospital" },
+                vitals: { temperatureCelsius: 39 },
+            },
+        });
+        expect(r.ok).toBe(true);
+    });
+
+    it("rejects invalid secondary symptom answers", () => {
+        const r = validateScreeningPayload({
+            ...valid,
+            secondaryScreening: { symptoms: [{ code: "fever", answer: "maybe" }] },
+        });
+        expect(r.ok).toBe(false);
+        if (!r.ok) expect(r.errors.some((e) => e.includes("secondaryScreening.symptoms"))).toBe(true);
     });
 });
 
@@ -416,6 +448,19 @@ describe("buildScreeningQuestionnaireResponse", () => {
             display: "Busia One Stop Border Post",
         });
         expect(validateScreeningPayload({ ...valid, pointOfEntry: { ...pointOfEntry, locationId: "" } }).ok).toBe(false);
+    });
+
+    it("stores officer remarks, secondary screening and referral on the response extension", () => {
+        const officerRemarks = ["This good"];
+        const secondaryScreening = { screenedAt: "2026-11-25T16:39:52+03:00", officer: "Super Admin" };
+        const referral = { referredAt: "2026-11-25T16:34:00+03:00", referringClinician: "Super Admin" };
+        const qr = buildScreeningQuestionnaireResponse(
+            { ...valid, officerRemarks, secondaryScreening, referral } as any,
+            "42",
+        );
+        expect(qr.extension).toHaveLength(1);
+        expect(qr.extension![0].url).toBe(SCREENING_INTAKE_SUPPLEMENT_URL);
+        expect(supplementFromQuestionnaireResponse(qr)).toEqual({ officerRemarks, secondaryScreening, referral });
     });
 });
 

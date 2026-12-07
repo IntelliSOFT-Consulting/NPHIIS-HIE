@@ -85,7 +85,8 @@ async function screenerReportingSite(username: string | undefined): Promise<Repo
 
 /**
  * Receive a screened person: match/create the Patient, then store the screening
- * (reporting site, point of entry, travel history, signs & symptoms) as a QuestionnaireResponse
+ * (reporting site, point of entry, travel history, signs & symptoms; optional officer remarks,
+ * secondary screening and referral) as a QuestionnaireResponse
  * linked to it. The reporting site is the screener's role and assigned location.
  * Idempotent on `screeningId`.
  */
