@@ -6,6 +6,7 @@
 import { FHIR_BASE_URL, fhirHeaders, searchAll, chunk } from "./fhir-search";
 import type { RumourScope } from "./fhir-rumours";
 import type { ImportedContact } from "./contact-import";
+import { personIdNumbers, type FollowUpContact } from "./follow-up-upload";
 import { personKey, phoneKey } from "./contact-import";
 import type { UserProfile } from "./server-auth";
 import {
@@ -128,6 +129,8 @@ interface FhirObservation {
 
 export interface BoardContact extends HieContact {
   name: string;
+  /** The person's ID number (national ID, passport or birth certificate), when captured. */
+  idNumber?: string;
   sex?: string;
   phone?: string;
   county?: string;
@@ -218,6 +221,7 @@ export async function buildBoard(list: HieCaseList, token: string, scope: Rumour
       return {
         ...c,
         name: displayName(p),
+        idNumber: personIdNumbers(p)[0],
         sex: p?.gender,
         phone: p?.telecom?.[0]?.value,
         county: p?.address?.[0]?.city,
@@ -231,6 +235,28 @@ export async function buildBoard(list: HieCaseList, token: string, scope: Rumour
         return { encounterId: c.encounterId, name: displayName(p), contactId: c.contactId, phone: p?.telecom?.[0]?.value, exposureDate: c.exposureDate };
       }),
   };
+}
+
+/** A case's contacts as the follow-up upload checks them (ID numbers, day 0, recorded days). */
+export async function followUpContacts(list: HieCaseList, token: string, scope: RumourScope | null): Promise<FollowUpContact[]> {
+  const patients = await patientsById(list.contacts.map((c) => c.patientId), token);
+  return list.contacts
+    .filter((c) => inContactScope(patients.get(c.patientId), scope))
+    .map((c) => {
+      const p = patients.get(c.patientId);
+      return {
+        encounterId: c.encounterId,
+        patientId: c.patientId,
+        name: displayName(p),
+        contactId: c.contactId,
+        idNumbers: personIdNumbers(p),
+        status: c.status,
+        exposureDate: c.exposureDate,
+        dayZero: c.dayZero,
+        daysSinceExposure: c.daysSinceExposure,
+        recordedDays: c.days.filter((d) => d.state === "seen" || d.state === "symptomatic").map((d) => d.day),
+      };
+    });
 }
 
 /* ── Case search ───────────────────────────────────────────────────────── */

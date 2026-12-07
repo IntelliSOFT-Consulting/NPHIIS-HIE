@@ -1,7 +1,7 @@
 'use client';
 
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
-import { UserGroupIcon, ArrowUpTrayIcon, UserPlusIcon, ArrowUturnLeftIcon } from '@heroicons/react/24/outline';
+import { UserGroupIcon, ArrowUpTrayIcon, UserPlusIcon, ArrowUturnLeftIcon, ClipboardDocumentCheckIcon } from '@heroicons/react/24/outline';
 import { useAuthedFetch } from '@/lib/auth-context';
 import type { Board, BoardContact, ContactStatus, DayState, RemovedContact } from '@/lib/fhir-contacts';
 import { Alert } from '../ui/Alert';
@@ -10,6 +10,7 @@ import { TableSkeleton } from '../ui/Skeleton';
 import AddContacts, { type SaveSummary } from './AddContacts';
 import CaseSearch, { type CaseTarget } from './CaseSearch';
 import FollowUpForm from './FollowUpForm';
+import FollowUpUpload from './FollowUpUpload';
 
 const STATUS: Record<ContactStatus, { label: string; chip: string }> = {
   active: { label: 'Under follow up', chip: 'bg-nphi-50 text-nphi-800' },
@@ -85,6 +86,7 @@ export default function ContactsView() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [adding, setAdding] = useState<null | 'file' | 'hand'>(null);
+  const [uploadingFollowUps, setUploadingFollowUps] = useState(false);
   // Contacts ticked for removal, and the ones just removed (for Undo).
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirmRemove, setConfirmRemove] = useState(false);
@@ -142,6 +144,7 @@ export default function ContactsView() {
     setNotice(null);
     setUndo(null);
     setAdding(null);
+    setUploadingFollowUps(false);
     setSelected(new Set());
     setConfirmRemove(false);
     setOpenId(null);
@@ -328,7 +331,7 @@ export default function ContactsView() {
                 {board.listStatus === 'retired' ? ' · follow up of all contacts ended' : ''}
               </p>
             </div>
-            {board.indexCase.caseType !== 'contact' && !adding && (
+            {board.indexCase.caseType !== 'contact' && !adding && !uploadingFollowUps && (
               <div className="flex flex-wrap gap-2">
                 <button type="button" className="btn-primary inline-flex items-center gap-2" onClick={() => setAdding('hand')}>
                   <UserPlusIcon className="h-4 w-4" />
@@ -338,12 +341,32 @@ export default function ContactsView() {
                   <ArrowUpTrayIcon className="h-4 w-4" />
                   Upload line list
                 </button>
+                {board.contacts.length > 0 && (
+                  <button type="button" className="btn-secondary inline-flex items-center gap-2" onClick={() => setUploadingFollowUps(true)}>
+                    <ClipboardDocumentCheckIcon className="h-4 w-4" />
+                    Upload follow ups
+                  </button>
+                )}
               </div>
             )}
           </div>
 
           {board.indexCase.caseType === 'contact' && (
             <Alert variant="warning">This record is itself a contact. Add contacts to the case it was exposed to.</Alert>
+          )}
+
+          {uploadingFollowUps && (
+            <FollowUpUpload
+              indexEncounterId={board.indexCase.encounterId}
+              caseLabel={board.indexCase.epid ?? board.indexCase.caseId ?? board.indexCase.name}
+              onClose={() => setUploadingFollowUps(false)}
+              onSaved={(next, saved) => {
+                setBoard(next);
+                setUploadingFollowUps(false);
+                setUndo(null);
+                setNotice(`${saved} follow up${saved === 1 ? '' : 's'} saved.`);
+              }}
+            />
           )}
 
           {adding && (
