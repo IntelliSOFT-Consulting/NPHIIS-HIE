@@ -4,8 +4,17 @@ import {
     identificationTypeCode,
     isIdentificationType,
 } from "./identification-types";
+import {
+    ReferralPayload,
+    SecondaryScreeningPayload,
+    screeningSupplementErrors,
+    screeningSupplementExtensions,
+} from "./screening-supplement";
 import { countryCoding } from "./vhf-countries";
 import { VHF_CASE_LINK_IDS } from "./vhf-link-ids";
+
+export type { ReferralPayload, SecondaryScreeningPayload } from "./screening-supplement";
+export { SCREENING_INTAKE_SUPPLEMENT_URL, supplementFromQuestionnaireResponse } from "./screening-supplement";
 
 const BASE = "http://nphiis.health.go.ke/fhir";
 
@@ -113,6 +122,9 @@ export type ScreeningPayload = {
             note?: string;
         }>;
     };
+    officerRemarks?: string[];
+    secondaryScreening?: SecondaryScreeningPayload;
+    referral?: ReferralPayload;
 };
 
 const isObj = (v: unknown): v is Record<string, any> =>
@@ -218,6 +230,8 @@ export function validateScreeningPayload(
             }
         }
     }
+
+    errors.push(...screeningSupplementErrors(body));
 
     return errors.length ? { ok: false, errors } : { ok: true, value: body as unknown as ScreeningPayload };
 }
@@ -719,6 +733,12 @@ export function buildScreeningQuestionnaireResponse(payload: ScreeningPayload, p
         ...answered(SCREENING_LINK_IDS.screeningNumber, { valueString: (payload.screeningNumber ?? payload.screeningId).trim() }),
     ];
 
+    const supplementExtension = screeningSupplementExtensions({
+        officerRemarks: payload.officerRemarks,
+        secondaryScreening: payload.secondaryScreening,
+        referral: payload.referral,
+    });
+
     return {
         resourceType: "QuestionnaireResponse",
         meta: {
@@ -737,6 +757,7 @@ export function buildScreeningQuestionnaireResponse(payload: ScreeningPayload, p
         subject: { reference: `Patient/${patientId}` },
         authored,
         item: items,
+        ...(supplementExtension.length ? { extension: supplementExtension } : {}),
     };
 }
 
