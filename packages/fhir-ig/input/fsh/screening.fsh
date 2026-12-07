@@ -20,7 +20,7 @@ Profile: TravellerScreeningResponse
 Parent: QuestionnaireResponse
 Id: traveller-screening-response
 Title: "Traveller Screening Response"
-Description: "A completed entry or exit screening (see the screening-type tag): point of entry, travel history and signs and symptoms for a Patient. The screening id is the business identifier used for idempotent submission."
+Description: "A completed entry or exit screening (see the screening-type tag): point of entry, travel history, signs and symptoms, and optional officer remarks, secondary screening and referral via the screening-intake-supplement extension. The screening id is the business identifier used for idempotent submission."
 * ^url = "http://nphiis.health.go.ke/fhir/StructureDefinition/traveller-screening-response"
 * ^status = #active
 * meta.profile 1..*
@@ -41,6 +41,20 @@ Description: "A completed entry or exit screening (see the screening-type tag): 
 * subject 1..1
 * subject only Reference(ScreenedPatient)
 * authored 1..1
+* extension ^slicing.discriminator.type = #value
+* extension ^slicing.discriminator.path = "url"
+* extension ^slicing.rules = #open
+* extension contains screeningIntakeSupplement 0..1
+* extension[screeningIntakeSupplement].url = "http://nphiis.health.go.ke/fhir/StructureDefinition/screening-intake-supplement"
+
+Extension: ScreeningIntakeSupplement
+Id: screening-intake-supplement
+Title: "Screening intake supplement"
+Description: "Officer remarks, secondary (filovirus) screening and referral details submitted with primary entry/exit screening but not represented as vhf-case answers."
+* ^url = "http://nphiis.health.go.ke/fhir/StructureDefinition/screening-intake-supplement"
+* extension 1..*
+* extension.url 1..1
+* extension.value[x] only string
 
 Instance: TravellerScreeningQuestionnaire
 InstanceOf: Questionnaire
