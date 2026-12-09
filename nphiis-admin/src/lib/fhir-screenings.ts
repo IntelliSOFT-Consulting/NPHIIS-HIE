@@ -60,6 +60,26 @@ function answer(items: QrItem[] | undefined, linkId: string): any {
 // The screening response uses the mobile vhf-case.json linkIds (hie-auth src/lib/screening.ts),
 // plus point-of-entry and screening-* items for answers vhf-case has no question for.
 
+const SUPPLEMENT_URL = "http://nphiis.health.go.ke/fhir/StructureDefinition/screening-intake-supplement";
+
+/** Officer remarks, secondary screening and referral that hie-auth stores as JSON strings on the response. */
+function supplementOf(qr: any): Pick<Screening, "officerRemarks" | "secondaryScreening" | "referral"> {
+  const root = (qr?.extension ?? []).find((e: any) => e?.url === SUPPLEMENT_URL);
+  const out: Pick<Screening, "officerRemarks" | "secondaryScreening" | "referral"> = {};
+  for (const part of root?.extension ?? []) {
+    if (typeof part?.valueString !== "string") continue;
+    try {
+      const v = JSON.parse(part.valueString);
+      if (part.url === "officerRemarks" && Array.isArray(v)) out.officerRemarks = v;
+      else if (part.url === "secondaryScreening" && v && typeof v === "object") out.secondaryScreening = v;
+      else if (part.url === "referral" && v && typeof v === "object") out.referral = v;
+    } catch {
+      /* ignore corrupt stored JSON */
+    }
+  }
+  return out;
+}
+
 export function toScreening(qr: any): Screening {
   const poe = find(qr.item, "point-of-entry")?.item;
   const clinical = find(qr.item, "vhf-clinical")?.item;
@@ -112,6 +132,7 @@ export function toScreening(qr: any): Screening {
     symptoms,
     hasTravelled: travelled === "yes" ? true : travelled === "no" ? false : undefined,
     trips,
+    ...supplementOf(qr),
   };
 }
 
