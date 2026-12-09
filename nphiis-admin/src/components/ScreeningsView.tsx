@@ -11,8 +11,10 @@ import {
   SCREENING_TYPE_LABEL,
   SCREENING_TYPES,
   type FollowUpStage,
+  type Referral,
   type ScreenedPerson,
   type ScreeningOutcome,
+  type SecondaryScreening,
   type ScreeningType,
 } from '@/lib/screenings';
 import { SPECIMEN_STATUS_LABEL } from '@/lib/specimens';
@@ -436,6 +438,92 @@ export default function ScreeningsView() {
   );
 }
 
+const txt = (v?: string | null) => (v && v.trim() ? v : undefined);
+const labels = (rows?: Array<{ code: string; label?: string | null }>) =>
+  (rows ?? []).map((r) => r.label || r.code).join(', ') || undefined;
+
+/** Label/value rows, skipping the ones with nothing recorded. */
+function Facts({ rows }: { rows: Array<[string, React.ReactNode | undefined]> }) {
+  const shown = rows.filter(([, v]) => v != null && v !== '');
+  if (!shown.length) return <div className="text-gray-500">Nothing recorded</div>;
+  return (
+    <dl className="grid grid-cols-1 sm:grid-cols-[11rem_1fr] gap-x-4 gap-y-1">
+      {shown.map(([k, v]) => (
+        <div key={k} className="contents">
+          <dt className="text-xs text-gray-500 pt-0.5">{k}</dt>
+          <dd className="text-gray-800 whitespace-pre-line">{v}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function SecondaryScreeningBlock({ ss }: { ss: SecondaryScreening }) {
+  const symptoms = (ss.symptoms ?? []).map((s) => `${s.label || symptomLabel(s.code)}: ${s.answer}`).join('\n');
+  const exposures = (ss.exposures ?? []).map((e) => `${e.question || e.code}: ${e.answer}`).join('\n');
+  return (
+    <Facts
+      rows={[
+        ['Screened', ss.screenedAt ? formatDateTime(ss.screenedAt) : undefined],
+        ['Outcome', ss.outcome ? ss.outcome.label || ss.outcome.code : undefined],
+        ['Reasons for referral', [labels(ss.reasonsForReferral), txt(ss.reasonOther)].filter(Boolean).join('; ') || undefined],
+        ['Temperature', ss.temperature?.celsius != null ? `${ss.temperature.celsius} °C` : ss.temperature?.measured === false ? 'not measured' : undefined],
+        ['Symptom onset', ss.symptomOnsetDate ?? undefined],
+        ['Symptoms', symptoms || undefined],
+        ['Other symptom', txt(ss.otherSymptom)],
+        ['Clinical observations', txt(ss.clinicalObservations)],
+        ['Exposures', exposures || undefined],
+        ['Exposure details', txt(ss.exposureDetails)],
+        ['Last exposure', ss.lastExposureDate ?? undefined],
+        ['Itinerary (21 days)', txt(ss.itinerary21d)],
+        ['Current address', txt(ss.currentAddress)],
+        ['Destination address', txt(ss.destinationAddress)],
+        ['Alternate contact', txt(ss.alternateContact)],
+        ['Actions taken', labels(ss.actionsTaken)],
+        ['Notified', ss.notification ? [txt(ss.notification.notifiedPerson), ss.notification.at ? formatDateTime(ss.notification.at) : undefined].filter(Boolean).join(' · ') || undefined : undefined],
+        ['Alert register ID', txt(ss.alertRegisterId)],
+        ['Officer', txt(ss.officer)],
+      ]}
+    />
+  );
+}
+
+function ReferralBlock({ r }: { r: Referral }) {
+  const v = r.vitals;
+  const vitals = v
+    ? [
+        v.temperatureCelsius != null ? `Temp ${v.temperatureCelsius} °C` : '',
+        v.spo2 != null ? `SpO2 ${v.spo2}%` : '',
+        v.bloodPressure ? `BP ${v.bloodPressure}` : '',
+        v.pulse != null ? `Pulse ${v.pulse}` : '',
+        v.respiratoryRate != null ? `RR ${v.respiratoryRate}` : '',
+      ].filter(Boolean).join(' · ')
+    : '';
+  const nok = r.nextOfKin ? [r.nextOfKin.name, r.nextOfKin.relationship, r.nextOfKin.phone].filter(Boolean).join(' · ') : '';
+  return (
+    <Facts
+      rows={[
+        ['Referred', r.referredAt ? formatDateTime(r.referredAt) : undefined],
+        ['Referred from', txt(r.referredFrom?.name)],
+        ['Facility', [r.facility?.name, r.facility?.mflCode].filter(Boolean).join(' · ') || undefined],
+        ['Type', r.type ? r.type.label || r.type.code : undefined],
+        ['Transport reference', txt(r.transportReference)],
+        ['Patient status', labels(r.patientStatus)],
+        ['Chief complaints', txt(r.chiefComplaints)],
+        ['Physical exam', txt(r.physicalExam)],
+        ['Vitals', vitals || undefined],
+        ['Medical history', txt(r.medicalHistory)],
+        ['Current medication', txt(r.currentMedication)],
+        ['Allergies', txt(r.allergies)],
+        ['Lab tests', txt(r.labTests)],
+        ['Clinical diagnosis', txt(r.clinicalDiagnosis)],
+        ['Next of kin', nok || undefined],
+        ['Referring clinician', txt(r.referringClinician)],
+      ]}
+    />
+  );
+}
+
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div>
@@ -604,6 +692,28 @@ function PersonDetails({ person: p }: { person: ScreenedPerson }) {
                       )}
                     </div>
                   </div>
+                  {s.officerRemarks && s.officerRemarks.length > 0 && (
+                    <div className="mt-3 text-gray-700">
+                      <div className="text-xs text-gray-500">Officer remarks</div>
+                      <ul className="mt-1 list-disc pl-5">
+                        {s.officerRemarks.map((r, i) => (
+                          <li key={i}>{r}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {s.secondaryScreening && (
+                    <div className="mt-3 border-t border-nphi-100 pt-3">
+                      <div className="text-xs font-medium uppercase tracking-wider text-gray-500 mb-2">Secondary screening</div>
+                      <SecondaryScreeningBlock ss={s.secondaryScreening} />
+                    </div>
+                  )}
+                  {s.referral && (
+                    <div className="mt-3 border-t border-nphi-100 pt-3">
+                      <div className="text-xs font-medium uppercase tracking-wider text-gray-500 mb-2">Referral</div>
+                      <ReferralBlock r={s.referral} />
+                    </div>
+                  )}
                 </div>
               ))}
             </div>

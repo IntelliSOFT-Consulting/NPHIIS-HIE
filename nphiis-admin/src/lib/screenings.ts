@@ -43,8 +43,57 @@ export interface Trip {
   purpose?: string;
 }
 
+type CodeLabel = { code: string; label?: string | null };
+
+/** Secondary screening as sent by the screening system (hie-auth screening-supplement.ts). Every field is optional. */
+export interface SecondaryScreening {
+  screenedAt?: string;
+  reasonsForReferral?: CodeLabel[];
+  reasonOther?: string | null;
+  outcome?: CodeLabel | null;
+  temperature?: { celsius?: number | null; measured?: boolean };
+  symptomOnsetDate?: string | null;
+  symptoms?: Array<{ code: string; label?: string | null; answer: string }>;
+  otherSymptom?: string | null;
+  clinicalObservations?: string | null;
+  exposures?: Array<{ code: string; question?: string | null; answer: string }>;
+  exposureDetails?: string | null;
+  lastExposureDate?: string | null;
+  itinerary21d?: string | null;
+  currentAddress?: string | null;
+  destinationAddress?: string | null;
+  alternateContact?: string | null;
+  actionsTaken?: CodeLabel[];
+  notification?: { at?: string; notifiedPerson?: string | null } | null;
+  alertRegisterId?: string | null;
+  officer?: string | null;
+}
+
+/** Referral as sent by the screening system. Every field is optional. */
+export interface Referral {
+  referredAt?: string;
+  referredFrom?: { name?: string };
+  facility?: { name?: string; mflCode?: string | null };
+  type?: CodeLabel | null;
+  transportReference?: string | null;
+  patientStatus?: CodeLabel[];
+  chiefComplaints?: string | null;
+  physicalExam?: string | null;
+  vitals?: { temperatureCelsius?: number | null; spo2?: number | null; bloodPressure?: string | null; pulse?: number | null; respiratoryRate?: number | null };
+  medicalHistory?: string | null;
+  currentMedication?: string | null;
+  allergies?: string | null;
+  labTests?: string | null;
+  clinicalDiagnosis?: string | null;
+  nextOfKin?: { relationship?: string | null; name?: string | null; phone?: string | null };
+  referringClinician?: string | null;
+}
+
 export interface Screening {
   id: string;
+  officerRemarks?: string[];
+  secondaryScreening?: SecondaryScreening;
+  referral?: Referral;
   /** The Screening No. this screening was taken under. */
   screeningNumber?: string;
   /** True when the number was matched to this screening by order, not recorded on it. */

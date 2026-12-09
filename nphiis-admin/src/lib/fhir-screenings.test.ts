@@ -96,6 +96,34 @@ describe("toScreening", () => {
   });
 });
 
+describe("toScreening supplement", () => {
+  const url = "http://nphiis.health.go.ke/fhir/StructureDefinition/screening-intake-supplement";
+  it("reads officer remarks, secondary screening and referral stored by hie-auth", () => {
+    const s = mod.toScreening({
+      id: "1",
+      extension: [
+        {
+          url,
+          extension: [
+            { url: "officerRemarks", valueString: JSON.stringify(["Feverish on arrival"]) },
+            { url: "secondaryScreening", valueString: JSON.stringify({ outcome: { code: "referred" }, officer: "A. Officer" }) },
+            { url: "referral", valueString: "{not json" },
+          ],
+        },
+      ],
+    });
+    expect(s.officerRemarks).toEqual(["Feverish on arrival"]);
+    expect(s.secondaryScreening?.outcome?.code).toBe("referred");
+    expect(s.referral).toBeUndefined();
+  });
+
+  it("leaves the fields unset when there is no supplement", () => {
+    const s = mod.toScreening({ id: "2" });
+    expect(s.secondaryScreening).toBeUndefined();
+    expect(s.officerRemarks).toBeUndefined();
+  });
+});
+
 describe("toScreenedPerson", () => {
   const screened = {
     resourceType: "Patient",
