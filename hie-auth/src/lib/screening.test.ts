@@ -37,13 +37,13 @@ const valid = {
 };
 
 describe("validateScreeningPayload", () => {
-    it("requires a National ID to be 7 or 8 digits", () => {
+    it("requires a National ID to be 7 to 10 digits", () => {
         const withId = (value: string, type = "National ID") => ({
             ...valid,
             patient: { ...valid.patient, identifiers: [{ type, value }] },
         });
-        for (const ok of ["1234567", "12345678", " 12345678 "]) expect(validateScreeningPayload(withId(ok)).ok).toBe(true);
-        for (const bad of ["123456", "123456789", "1234567A", "12 34567", ""]) expect(validateScreeningPayload(withId(bad)).ok).toBe(false);
+        for (const ok of ["1234567", "12345678", "123456789", "1234567890", " 1234567890 "]) expect(validateScreeningPayload(withId(ok)).ok).toBe(true);
+        for (const bad of ["123456", "12345678901", "1234567A", "12 34567", ""]) expect(validateScreeningPayload(withId(bad)).ok).toBe(false);
         // Other identification types keep their own formats.
         expect(validateScreeningPayload({ ...withId("A1234567", "Alien ID"), patient: { ...withId("A1234567", "Alien ID").patient, nationality: "Uganda" } }).ok).toBe(true);
     });

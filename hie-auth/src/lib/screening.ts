@@ -130,10 +130,10 @@ export type ScreeningPayload = {
 const isObj = (v: unknown): v is Record<string, any> =>
     v != null && typeof v === "object" && !Array.isArray(v);
 const isStr = (v: unknown): v is string => typeof v === "string" && v.trim().length > 0;
-/** Kenyan National ID numbers are 7 or 8 digits. */
+/** Kenyan National ID numbers are 7 to 10 digits (legacy ID cards are 7-8, Maisha Card numbers go up to 10). */
 /** Identification types that do not say where the person is from, so nationality is required. */
 export const NATIONALITY_REQUIRED_TYPES: readonly string[] = ["Passport", "Alien ID"];
-export const NATIONAL_ID_RE = /^\d{7,8}$/;
+export const NATIONAL_ID_RE = /^\d{7,10}$/;
 /** Other document numbers: letters, digits, / _ - only, 3 to 30 characters (no official format is enforced). */
 export const DOCUMENT_NUMBER_RE = /^[A-Za-z0-9][A-Za-z0-9/_-]{2,29}$/;
 /** Local 0xxxxxxxxx (10 digits) or international +<country code><number> (8 to 15 digits); spaces and dashes ignored. */
@@ -181,7 +181,7 @@ export function validateScreeningPayload(
                 else if (!isStr(id.type) || !isIdentificationType(id.type))
                     errors.push(`patient.identifiers[${i}].type must be a valid identification type`);
                 else if (id.type === "National ID" && !NATIONAL_ID_RE.test(id.value.trim()))
-                    errors.push(`patient.identifiers[${i}].value must be a 7 or 8 digit National ID number`);
+                    errors.push(`patient.identifiers[${i}].value must be a 7 to 10 digit National ID number`);
                 else if (id.type !== "National ID" && !DOCUMENT_NUMBER_RE.test(id.value.trim()))
                     errors.push(`patient.identifiers[${i}].value must be 3 to 30 letters, digits, / _ or -`);
             });

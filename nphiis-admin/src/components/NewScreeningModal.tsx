@@ -29,11 +29,11 @@ const ID_TYPES = [
 
 /** ID types that do not say where the person is from. */
 const NATIONALITY_REQUIRED = ['Passport', 'Alien ID'];
-/** A Kenyan National ID number is 7 or 8 digits. */
+/** A Kenyan National ID number is 7 to 10 digits (Maisha Card numbers go up to 10). */
 function idNumberError(type: string, value: string): string | null {
   const v = value.trim();
   if (type === 'National ID') {
-    return /^\d{7,8}$/.test(v) ? null : 'A National ID number must be 7 or 8 digits (numbers only).';
+    return /^\d{7,10}$/.test(v) ? null : 'A National ID number must be 7 to 10 digits (numbers only).';
   }
   return /^[A-Za-z0-9][A-Za-z0-9/_-]{2,29}$/.test(v)
     ? null
@@ -347,7 +347,7 @@ export default function NewScreeningModal({
                     value={idValue}
                     onChange={(e) => changeId(idType, e.target.value)}
                     inputMode={idType === 'National ID' ? 'numeric' : undefined}
-                    placeholder={idType === 'National ID' ? '7 or 8 digits' : undefined}
+                    placeholder={idType === 'National ID' ? '7 to 10 digits' : undefined}
                   />
                   <button
                     type="button"
