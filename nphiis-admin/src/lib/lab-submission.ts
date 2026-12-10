@@ -26,6 +26,9 @@ import {
   csvHeaderFor,
   labelFor,
   MULTI_VALUE_SEPARATOR,
+  numericBounds,
+  answerPattern,
+  validationText,
 } from "./questionnaires";
 
 /* ── EPID → form inference ───────────────────────────────────────────────── */
@@ -127,7 +130,8 @@ function coerce(
     case "dateTime": {
       const iso = parseDate(trimmed, headerForErrors);
       if (dateMaxIsToday(item)) {
-        const today = new Date().toISOString().slice(0, 10);
+        // Today in Kenya (UTC+3), not UTC: a date entered after midnight is not "future".
+        const today = new Date(Date.now() + 3 * 3_600_000).toISOString().slice(0, 10);
         if (iso > today) {
           throw new RowMappingError(
             `Date cannot be in the future`,
@@ -142,16 +146,18 @@ function coerce(
       };
     }
     case "integer": {
-      const n = Number.parseInt(trimmed, 10);
-      if (Number.isNaN(n))
+      if (!/^[+-]?\d+(\.0+)?$/.test(trimmed)) // "3.0" from spreadsheets is 3
         throw new RowMappingError(`Invalid integer "${trimmed}"`, headerForErrors);
+      const n = Number.parseInt(trimmed, 10);
+      checkBounds(item, n, headerForErrors);
       return { fhir: { valueInteger: n }, normalised: String(n), display: String(n) };
     }
     case "decimal":
     case "quantity": {
-      const n = Number.parseFloat(trimmed);
-      if (Number.isNaN(n))
+      const n = Number(trimmed);
+      if (trimmed === "" || Number.isNaN(n))
         throw new RowMappingError(`Invalid number "${trimmed}"`, headerForErrors);
+      checkBounds(item, n, headerForErrors);
       return { fhir: { valueDecimal: n }, normalised: String(n), display: String(n) };
     }
     case "boolean": {
@@ -207,12 +213,32 @@ function coerce(
           `Must be at most ${maxL} characters`,
           headerForErrors,
         );
+      const pattern = answerPattern(item);
+      if (pattern && !new RegExp(pattern).test(trimmed))
+        throw new RowMappingError(
+          validationText(item) ?? `"${trimmed}" is not in the expected format`,
+          headerForErrors,
+        );
       return {
         fhir: { valueString: trimmed },
         normalised: trimmed,
         display: trimmed,
       };
     }
+  }
+}
+
+/** The item's minValue / maxValue, with the form's own message when it has one. */
+function checkBounds(item: QuestionnaireItem, n: number, headerForErrors: string) {
+  const { min, max } = numericBounds(item);
+  if ((min !== undefined && n < min) || (max !== undefined && n > max)) {
+    const range =
+      min !== undefined && max !== undefined
+        ? `between ${min} and ${max}`
+        : min !== undefined
+          ? `at least ${min}`
+          : `at most ${max}`;
+    throw new RowMappingError(validationText(item) ?? `Must be ${range}`, headerForErrors);
   }
 }
 
@@ -308,7 +334,7 @@ function initialAnswerFor(
  * pre-filled template that the lab left blank answer none and are skipped.
  */
 export function hasFormValues(
-  form: LabFormDefinition,
+  form: Pick<LabFormDefinition, "questionnaire">,
   row: Record<string, string>,
 ): boolean {
   return flattenItems(form.questionnaire).some((item) => rawValueFor(item, row) !== "");
@@ -326,7 +352,7 @@ export interface ExtractedAnswer {
 }
 
 export function extractAnswers(
-  form: LabFormDefinition,
+  form: Pick<LabFormDefinition, "questionnaire">,
   row: Record<string, string>,
 ): ExtractedAnswer[] {
   const items = flattenItems(form.questionnaire, { includeHidden: true });

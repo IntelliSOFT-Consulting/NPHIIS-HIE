@@ -532,9 +532,6 @@ function followUpEntries(
   opts: ContactBundleOptions & { now: Date },
   seed: string,
 ): BundleEntry[] {
-  const encounterId = uuidv5(`${seed}|encounter`);
-  const stamp = creationStamp(opts.now);
-  const ctx: Ctx = { patientId: contact.patientId, encounterId, practitionerId: opts.practitionerId, facility: opts.facility, now: opts.now };
   const answers: Answers = {
     [L.followUpDay]: [f.day],
     [L.followUpDate]: [f.date],
@@ -546,6 +543,19 @@ function followUpEntries(
   if (f.tracerEmail) answers[L.followUpTracer] = [f.tracerEmail];
   if (f.approach) answers[L.followUpApproach] = [{ code: f.approach }];
   if (f.challenges?.length) answers[L.followUpChallenges] = f.challenges.map((code) => ({ code }));
+  return followUpAnswerEntries(contact, answers, opts, seed);
+}
+
+/** A follow-up record from the form's answers: child Encounter, its response and one Observation per answer. */
+function followUpAnswerEntries(
+  contact: { patientId: string; contactEncounterId: string },
+  answers: Answers,
+  opts: ContactBundleOptions & { now: Date },
+  seed: string,
+): BundleEntry[] {
+  const encounterId = uuidv5(`${seed}|encounter`);
+  const stamp = creationStamp(opts.now);
+  const ctx: Ctx = { patientId: contact.patientId, encounterId, practitionerId: opts.practitionerId, facility: opts.facility, now: opts.now };
   const now = opts.now.toISOString();
   return [
     put({
@@ -576,6 +586,21 @@ export function buildFollowUpBundle(
   // One record per contact, day and save; a correction is a new record (the latest counts).
   const seed = `${contact.contactEncounterId}|day${f.day}|${now.toISOString()}`;
   return { resourceType: "Bundle", type: "transaction", entry: followUpEntries(contact, f, { ...opts, now }, seed) };
+}
+
+/**
+ * One day's follow up given as answers to the follow-up form (linkId → values), as the bulk
+ * upload reads them from a row. [day] keeps the record ids distinct per contact and day.
+ */
+export function buildFollowUpAnswersBundle(
+  contact: { patientId: string; contactEncounterId: string },
+  day: number,
+  answers: Answers,
+  opts: ContactBundleOptions = {},
+): TransactionBundle {
+  const now = opts.now ?? new Date();
+  const seed = `${contact.contactEncounterId}|day${day}|${now.toISOString()}`;
+  return { resourceType: "Bundle", type: "transaction", entry: followUpAnswerEntries(contact, answers, { ...opts, now }, seed) };
 }
 
 /** Converts a contact: a new "Type of case" answer (answers are appended, never edited). */

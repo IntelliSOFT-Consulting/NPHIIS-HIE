@@ -29,6 +29,8 @@ export interface EnableWhen {
   answerString?: string;
   answerBoolean?: boolean;
   answerDate?: string;
+  answerDecimal?: number;
+  answerInteger?: number;
 }
 
 export interface QuestionnaireAnswerOption {
@@ -43,6 +45,7 @@ export interface QuestionnaireExtension {
   valueString?: string;
   valueCode?: string;
   valueInteger?: number;
+  valueDecimal?: number;
   valueId?: string;
   valueDate?:
     | string
@@ -368,6 +371,29 @@ export function constraintHuman(item: QuestionnaireItem): string | undefined {
   return c?.extension?.find((e) => e.url === "human")?.valueString;
 }
 
+const MIN_VALUE_EXT = "http://hl7.org/fhir/StructureDefinition/minValue";
+const REGEX_EXT = "http://hl7.org/fhir/StructureDefinition/regex";
+const VALIDATION_TEXT_EXT = "http://ehelse.no/fhir/StructureDefinition/validationtext";
+
+/** Numeric bounds of an integer/decimal item (minValue / maxValue extensions). */
+export function numericBounds(item: QuestionnaireItem): { min?: number; max?: number } {
+  const num = (url: string) => {
+    const e = item.extension?.find((x) => x.url === url);
+    return e?.valueInteger ?? e?.valueDecimal;
+  };
+  return { min: num(MIN_VALUE_EXT), max: num(MAX_VALUE_EXT) };
+}
+
+/** The item's regex extension (a pattern the whole answer must match). */
+export function answerPattern(item: QuestionnaireItem): string | undefined {
+  return item.extension?.find((e) => e.url === REGEX_EXT)?.valueString;
+}
+
+/** The form's own message for an invalid answer (validationtext extension). */
+export function validationText(item: QuestionnaireItem): string | undefined {
+  return item.extension?.find((e) => e.url.endsWith("/validationtext") || e.url === VALIDATION_TEXT_EXT)?.valueString;
+}
+
 export function minLength(item: QuestionnaireItem): number | undefined {
   return item.extension?.find((e) => e.url === MIN_LEN_EXT)?.valueInteger;
 }
@@ -442,8 +468,30 @@ export function splitMultiValue(v: string | undefined): string[] {
 function matchesEnableWhen(ew: EnableWhen, answer: string | undefined): boolean {
   const hasValue = answer !== undefined && answer !== "";
   if (ew.operator === "exists") {
-    // exists=true when there's any answer.
-    return hasValue;
+    // exists=true: answered; exists=false: not answered (FHIR enableWhen).
+    return ew.answerBoolean === false ? !hasValue : hasValue;
+  }
+  const numeric = ew.answerDecimal ?? ew.answerInteger;
+  if (numeric !== undefined) {
+    // Numbers compare as numbers ("9.5" < "38" would be false as text).
+    const n = Number.parseFloat(answer ?? "");
+    if (!hasValue || Number.isNaN(n)) return false;
+    switch (ew.operator) {
+      case "=":
+        return n === numeric;
+      case "!=":
+        return n !== numeric;
+      case "<":
+        return n < numeric;
+      case "<=":
+        return n <= numeric;
+      case ">":
+        return n > numeric;
+      case ">=":
+        return n >= numeric;
+      default:
+        return false;
+    }
   }
   // expected value as a plain string, regardless of type
   const expected =
