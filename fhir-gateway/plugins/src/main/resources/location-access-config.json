@@ -2,10 +2,15 @@
   "roleHierarchy": {
     "ADMINISTRATOR": "COUNTRY",
     "SUPERUSER": "COUNTRY",
+    "NATIONAL_FOCAL_PERSON": "COUNTRY",
+    "NATIONAL_VIEWER": "COUNTRY",
+    "NATIONAL_LAB": "COUNTRY",
     "NATIONAL_CALL_CENTER_AGENTS": "COUNTRY",
     "COUNTY_DISEASE_SURVEILLANCE_OFFICER": "COUNTY",
     "SUBCOUNTY_DISEASE_SURVEILLANCE_OFFICER": "SUB-COUNTY",
     "FACILITY_SURVEILLANCE_FOCAL_PERSON": "FACILITY",
+    "LAB_TECHNICIAN": "FACILITY",
+    "NURSE": "FACILITY",
     "SUPERVISORS": "FACILITY",
     "VACCINATOR": "FACILITY"
   },
@@ -14,4 +19,3 @@
   "locationExtensionUrl": "http://example.org/location",
   "roleExtensionUrl": "http://example.org/fhir/StructureDefinition/role-group"
 }
-
